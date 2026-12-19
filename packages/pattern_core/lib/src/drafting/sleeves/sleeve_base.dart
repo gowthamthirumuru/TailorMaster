@@ -28,18 +28,24 @@ PatternPiece buildBaseSleevePiece({
   final finishedLen = request.sleeveStyle.defaultLengthIn == null
       ? m.sleeveLengthMm
       : inchToMm(request.sleeveStyle.defaultLengthIn!);
-  final totalH = finishedLen + hemMargin + topMargin;
+  // Model sleeve shaping (slash-and-spread / flare multipliers).
+  final puffLiftMm = request.sleeveStyle == BasicSleeveStyle.puff
+      ? inchToMm(1.6)
+      : 0.0;
+  final totalH = finishedLen + hemMargin + topMargin + puffLiftMm;
 
   // Cap height (arm stitch height) scales cleanly by size unless overridden.
   final defaultCapIn = switch (request.sleeveStyle) {
     BasicSleeveStyle.cap => 2.25,
     BasicSleeveStyle.short => 2.75,
+    BasicSleeveStyle.angel => 2.85,
+    BasicSleeveStyle.puff => 4.25,
     _ => (mmToInch(metrics.effectiveUpperChestMm) / 11.5).clamp(2.75, 4.0),
   };
   final capHeight = (c.armStitchHeightMm ?? inchToMm(defaultCapIn))
       .clamp(
         inchToMm(1.75),
-        math.max(inchToMm(2.0), finishedLen - inchToMm(0.5)),
+        math.max(inchToMm(2.0), finishedLen + puffLiftMm - inchToMm(0.5)),
       )
       .toDouble();
 
@@ -51,9 +57,17 @@ PatternPiece buildBaseSleevePiece({
   final minBicepHalf = math.max(m.middleHandRoundMm / 2.0 * 0.9, inchToMm(4.5));
   final maxBicepHalf = math.max(minBicepHalf + inchToMm(5.0), inchToMm(12.0));
 
-  final hemHalfStitch = m.sleeveRoundMm / 2.0;
+  final baseHemHalf = m.sleeveRoundMm / 2.0;
+  final hemFlareFactor = switch (request.sleeveStyle) {
+    BasicSleeveStyle.bell => 1.55,
+    BasicSleeveStyle.angel => 1.48,
+    BasicSleeveStyle.bishop => 1.38,
+    BasicSleeveStyle.puff => 1.18,
+    _ => 1.0,
+  };
+  final hemHalfStitch = baseHemHalf * hemFlareFactor;
 
-  final solvedBicepHalf = solveMonotonicBisection(
+  final baseBicepHalf = solveMonotonicBisection(
     min: minBicepHalf,
     max: maxBicepHalf,
     target: targetHalfArc,
@@ -61,15 +75,20 @@ PatternPiece buildBaseSleevePiece({
     evaluate: (bHalf) {
       final cBack = _halfCapCurve(
         halfWidth: bHalf,
-        capHeight: capHeight,
+        capHeight: math.max(inchToMm(1.75), capHeight - puffLiftMm),
         sideSign: -1.0,
         scoopBias: 4.0,
       );
       return cBack.arcLength();
     },
   );
+  // Puff sleeve spreads crown & bicep horizontally for gather volume.
+  final solvedBicepHalf = request.sleeveStyle == BasicSleeveStyle.puff
+      ? baseBicepHalf + inchToMm(1.4)
+      : baseBicepHalf;
 
-  final centerX = solvedBicepHalf + sideSeam;
+  // Ensure hem width stays inside cut bounding box origin (centerX >= hem + sideSeam).
+  final centerX = math.max(solvedBicepHalf, hemHalfStitch) + sideSeam;
   final hemCutY = 0.0;
   final hemStitchY = hemMargin;
   final bicepY = totalH - capHeight;
@@ -77,8 +96,8 @@ PatternPiece buildBaseSleevePiece({
 
   final leftHemCutX = centerX - hemHalfStitch - sideSeam;
   final rightHemCutX = centerX + hemHalfStitch + sideSeam;
-  final leftBicepCutX = 0.0;
-  final rightBicepCutX = 2.0 * centerX;
+  final leftBicepCutX = centerX - solvedBicepHalf - sideSeam;
+  final rightBicepCutX = centerX + solvedBicepHalf + sideSeam;
 
   // Asymmetric crown: left side = FRONT (gentle concave scoop), right = BACK (loft).
   final frontCap = CubicBezier(

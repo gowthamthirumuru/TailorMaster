@@ -1,0 +1,269 @@
+import 'dart:math' as math;
+
+import '../../ir/annotations.dart';
+import '../../ir/contour_path.dart';
+import '../../ir/pattern_piece.dart';
+import '../../math/cubic_bezier.dart';
+import '../../math/units.dart';
+import '../../math/vec2.dart';
+import '../necks/neck_shapes.dart';
+import 'blouse_helpers.dart';
+import 'blouse_inputs.dart';
+
+/// Shared Back Bodice piece builder reused across all 5 blouse families.
+PatternPiece buildSharedBackPiece({
+  required BlouseDraftRequest request,
+  required BlouseDerivedMetrics metrics,
+  required double topMargin,
+  required double botMargin,
+  required double sideSeam,
+  required double placket,
+  required double neckBroad,
+  required double slope,
+  required bool isBackOpen,
+}) {
+  final m = request.measurements;
+  final totalH = m.lengthMm + topMargin + botMargin;
+  final topStitchY = totalH - topMargin;
+  final botStitchY = botMargin;
+  final underarmY = math.max(
+    botStitchY + inchToMm(2.0),
+    totalH - metrics.armholeHeightMm,
+  );
+  final neckBottomY = math.max(
+    botStitchY + inchToMm(1.0),
+    totalH - metrics.effectiveBackNeckDepthMm,
+  );
+
+  final centerX = 0.0;
+  final neckTopX = metrics.neckTopXMm + placket;
+  final halfShX = metrics.effectiveHalfShoulderMm + placket;
+  final chestStitchX = metrics.effectiveUpperChestMm / 4.0 + placket;
+  final backDartTotalW = inchToMm(1.0);
+  final waistStitchX =
+      metrics.effectiveWaistMm / 4.0 + backDartTotalW + placket;
+  final chestCutX = chestStitchX + sideSeam;
+  final waistCutX = waistStitchX + sideSeam;
+  final hemFlareX = waistCutX + (sideSeam > 0 ? inchToMm(0.35) : 0.0);
+
+  final neckSegs = buildNeckCurveSegments(
+    style: request.backNeckStyle,
+    centerX: centerX,
+    bottomY: neckBottomY,
+    neckTopX: neckTopX,
+    topY: totalH,
+    broadWidthMm: neckBroad + placket,
+  );
+
+  final armholeCut = buildBackArmholeBezier(
+    halfShoulderX: halfShX,
+    shoulderTipY: totalH - slope,
+    chestX: chestStitchX,
+    underarmY: underarmY,
+    bellyFactor: request.fitPreset.armholeBackBellyFactor,
+  );
+
+  final cutContour = ContourPath(
+    id: 'back_cut',
+    isClosed: true,
+    segments: [
+      LineSegment(const Vec2(0, 0), Vec2(centerX, neckBottomY)),
+      ...neckSegs,
+      LineSegment(Vec2(neckTopX, totalH), Vec2(halfShX, totalH - slope)),
+      CubicSegment(armholeCut),
+      LineSegment(Vec2(chestStitchX, underarmY), Vec2(chestCutX, underarmY)),
+      LineSegment(Vec2(chestCutX, underarmY), Vec2(waistCutX, botStitchY)),
+      LineSegment(Vec2(waistCutX, botStitchY), Vec2(hemFlareX, 0)),
+      LineSegment(Vec2(hemFlareX, 0), const Vec2(0, 0)),
+    ],
+  );
+
+  final neckStitchSegs = buildNeckCurveSegments(
+    style: request.backNeckStyle,
+    centerX: placket,
+    bottomY: neckBottomY,
+    neckTopX: neckTopX,
+    topY: topStitchY,
+    broadWidthMm: neckBroad,
+  );
+  final armholeStitch = buildBackArmholeBezier(
+    halfShoulderX: halfShX,
+    shoulderTipY: topStitchY - slope,
+    chestX: chestStitchX,
+    underarmY: underarmY,
+    bellyFactor: request.fitPreset.armholeBackBellyFactor,
+  );
+
+  final stitchContour = ContourPath(
+    id: 'back_stitch',
+    isClosed: true,
+    segments: [
+      LineSegment(Vec2(placket, botStitchY), Vec2(placket, neckBottomY)),
+      ...neckStitchSegs,
+      LineSegment(
+        Vec2(neckTopX, topStitchY),
+        Vec2(halfShX, topStitchY - slope),
+      ),
+      CubicSegment(armholeStitch),
+      LineSegment(
+        Vec2(chestStitchX, underarmY),
+        Vec2(waistStitchX, botStitchY),
+      ),
+      LineSegment(Vec2(waistStitchX, botStitchY), Vec2(placket, botStitchY)),
+    ],
+  );
+
+  final dartCenterX = placket + (waistStitchX - placket) * 0.45;
+  final dartHeight = math.min(
+    inchToMm(4.25),
+    math.max(inchToMm(2.5), underarmY - botStitchY - inchToMm(1.0)),
+  );
+  final backDart = DartAnnotation(
+    id: 'back_waist_dart',
+    apex: Vec2(dartCenterX, botStitchY + dartHeight),
+    legStart: Vec2(dartCenterX - backDartTotalW / 2, botStitchY),
+    legEnd: Vec2(dartCenterX + backDartTotalW / 2, botStitchY),
+    stitchStopPoint: Vec2(dartCenterX, botStitchY + dartHeight),
+    intakeMm: backDartTotalW,
+    label: 'Back Dart',
+  );
+
+  return PatternPiece(
+    id: 'back',
+    name: 'Back Part',
+    cutContour: cutContour,
+    stitchContour: stitchContour,
+    cutQuantity: isBackOpen ? 2 : 1,
+    isCutOnFold: !isBackOpen,
+    grainType: GrainType.straight,
+    foldEdges: [
+      if (!isBackOpen)
+        FoldEdge(start: const Vec2(0, 0), end: Vec2(0, neckBottomY)),
+    ],
+    darts: [backDart],
+    notches: [
+      NotchMark(
+        position: armholeCut.pointAt(0.55),
+        inwardNormal: armholeCut.rightNormalAt(0.55),
+        style: NotchStyle.double,
+        label: 'B',
+      ),
+      NotchMark(
+        position: Vec2(chestStitchX, underarmY),
+        inwardNormal: const Vec2(0, -1),
+        style: NotchStyle.single,
+      ),
+    ],
+    grainline: Grainline(
+      start: Vec2(chestStitchX * 0.48, botStitchY + inchToMm(0.75)),
+      end: Vec2(chestStitchX * 0.48, underarmY - inchToMm(0.5)),
+      label: 'GRAINLINE',
+    ),
+    anchors: {
+      'neckTop': AnchorPoint(name: 'neckTop', position: Vec2(neckTopX, totalH)),
+      'shoulderTip': AnchorPoint(
+        name: 'shoulderTip',
+        position: Vec2(halfShX, totalH - slope),
+      ),
+      'underarm': AnchorPoint(
+        name: 'underarm',
+        position: Vec2(chestStitchX, underarmY),
+      ),
+    },
+    labelPosition: Vec2(chestStitchX * 0.48, (botStitchY + neckBottomY) * 0.5),
+  );
+}
+
+/// Shared contoured Cross Patti / Yoke Belt builder reused by 3-Dart, 4-Dart,
+/// Princess (optional), Katori, and Sabyasachi blouses.
+({PatternPiece piece, double netCurveLenMm}) buildSharedCrossPattiPiece({
+  required BlouseDraftRequest request,
+  required BlouseDerivedMetrics metrics,
+  required double sideSeam,
+  required double placket,
+  required Vec2 origin,
+  String id = 'cross_patti',
+  String name = 'Cross Patti',
+  double? overrideHookSideHeightMm,
+}) {
+  final c = request.customization;
+  final pattiLen =
+      metrics.effectiveWaistMm / 4.0 + sideSeam + placket + inchToMm(0.5);
+  final hookSideH =
+      overrideHookSideHeightMm ?? c.pattiHookSideHeightMm ?? inchToMm(4.0);
+  final stitchDip = (c.pattiStitchSideHeightMm ?? inchToMm(1.5)).clamp(
+    inchToMm(0.25),
+    math.max(inchToMm(0.5), hookSideH - inchToMm(1.75)),
+  );
+  final endH = math.max(inchToMm(2.0), hookSideH - stitchDip * 0.25);
+
+  final topCurve = CubicBezier(
+    Vec2(0, hookSideH),
+    Vec2(pattiLen * 0.35, hookSideH - stitchDip * 0.72),
+    Vec2(pattiLen * 0.70, hookSideH - stitchDip * 0.48),
+    Vec2(pattiLen, endH),
+  );
+
+  final raw = PatternPiece(
+    id: id,
+    name: name,
+    cutContour: ContourPath(
+      id: '${id}_cut',
+      isClosed: true,
+      segments: [
+        LineSegment(const Vec2(0, 0), Vec2(pattiLen, 0)),
+        LineSegment(Vec2(pattiLen, 0), Vec2(pattiLen, endH)),
+        CubicSegment(topCurve.reversed()),
+        LineSegment(Vec2(0, hookSideH), const Vec2(0, 0)),
+      ],
+    ),
+    cutQuantity: 2,
+    isMirroredPair: true,
+    grainType: GrainType.straight,
+    grainline: Grainline(
+      start: Vec2(pattiLen * 0.25, endH * 0.42),
+      end: Vec2(pattiLen * 0.75, endH * 0.42),
+      label: 'GRAINLINE',
+    ),
+    labelPosition: Vec2(pattiLen * 0.5, endH * 0.52),
+  );
+
+  final rotated = raw.rotated(math.pi / 2.0);
+  final box = rotated.boundingBox();
+  final placed = rotated.translated(origin - Vec2(box.minX, box.minY));
+  return (piece: placed, netCurveLenMm: topCurve.arcLength());
+}
+
+/// Generates an auto-calculated **45° cross-bias (`ureb`) neck facing / piping strip**
+/// sized from the actual back & front neckline curve lengths.
+PatternPiece buildBiasFacingStripPiece({
+  required double totalNeckArcMm,
+  required Vec2 origin,
+  double stripWidthMm = 38.1, // 1.5" standard piping/facing strip
+}) {
+  final lengthMm = totalNeckArcMm + inchToMm(2.5);
+  final raw = PatternPiece(
+    id: 'bias_strip',
+    name: 'Bias Neck Strip',
+    cutContour: ContourPath.fromPoints(
+      [
+        Vec2.zero,
+        Vec2(lengthMm, 0),
+        Vec2(lengthMm, stripWidthMm),
+        Vec2(0, stripWidthMm),
+      ],
+      id: 'bias_strip_cut',
+      isClosed: true,
+    ),
+    cutQuantity: 1,
+    grainType: GrainType.crossBias45,
+    grainline: Grainline(
+      start: Vec2(lengthMm * 0.25, stripWidthMm * 0.2),
+      end: Vec2(lengthMm * 0.25 + stripWidthMm * 0.6, stripWidthMm * 0.8),
+      grainType: GrainType.crossBias45,
+      label: '45° BIAS',
+    ),
+    labelPosition: Vec2(lengthMm * 0.55, stripWidthMm * 0.5),
+  );
+  return raw.translated(origin);
+}

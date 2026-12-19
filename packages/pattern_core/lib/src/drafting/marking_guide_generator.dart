@@ -250,6 +250,129 @@ List<MarkingStep> generateMarkingSteps(
           ),
         ]);
 
+      case 'princess_center':
+      case 'sabya_center':
+        final apex = piece.anchors['apex']?.position ?? box.center;
+        steps.addAll([
+          MarkingStep(
+            stepNumber: 1,
+            pieceId: piece.id,
+            title: 'Transfer ${piece.name} Outline',
+            instruction:
+                'Place center edge ${piece.isCutOnFold ? "strictly on FOLD" : "with hook allowance"}. '
+                'Mark perimeter ${fmt(box.width)} × ${fmt(box.height)}.',
+            highlightPath: piece.cutContour,
+            tip:
+                'Keep the princess curve smooth — press seam flat over a tailor ham.',
+          ),
+          MarkingStep(
+            stepNumber: 2,
+            pieceId: piece.id,
+            title: 'Snip Double Apex Alignment Notch',
+            instruction:
+                'Punch bust apex dot and cut a small double notch on the outer '
+                'curved princess seam so it locks cleanly with the side panel.',
+            highlightPoint: apex,
+            tip: 'Staystitch the curved neckline immediately after cutting.',
+          ),
+        ]);
+
+      case 'princess_side':
+      case 'sabya_side':
+        final apex = piece.anchors['apex']?.position ?? box.center;
+        steps.addAll([
+          MarkingStep(
+            stepNumber: 1,
+            pieceId: piece.id,
+            title: 'Transfer ${piece.name} (Mirror Pair)',
+            instruction:
+                'Cut 2 mirrored pieces (${fmt(box.width)} × ${fmt(box.height)}) '
+                'with side-seam alteration reserve included.',
+            highlightPath: piece.cutContour,
+          ),
+          MarkingStep(
+            stepNumber: 2,
+            pieceId: piece.id,
+            title: 'Pin Double Apex Notches Together',
+            instruction:
+                'Match double apex notch on this curved edge to the Center panel, '
+                'then pin outward toward armhole and waist without stretching.',
+            highlightPoint: apex,
+            tip:
+                'Clip tiny V-reliefs along the curved seam allowance (stop 2mm from stitch).',
+          ),
+        ]);
+
+      case 'katori_cup':
+        final apex = piece.anchors['apex']?.position ?? box.center;
+        steps.addAll([
+          MarkingStep(
+            stepNumber: 1,
+            pieceId: piece.id,
+            title: 'Cut Katori Cup on 45° Cross Bias',
+            instruction:
+                'Align grain arrow strictly along the 45° diagonal bias (ureb) '
+                'and cut 2 mirrored cup pieces (${fmt(box.width)} × ${fmt(box.height)}).',
+            highlightPath: piece.cutContour,
+            tip:
+                '45° bias gives the Katori blouse its signature smooth rounded cup lift!',
+          ),
+          MarkingStep(
+            stepNumber: 2,
+            pieceId: piece.id,
+            title: 'Mark Bottom Cup Dart & Apex Dot',
+            instruction:
+                'Draw the central V-dart pointing upward to the bust apex dot. '
+                'Stop stitch line 0.75" below apex and tie thread tails by hand.',
+            highlightPoint: apex,
+          ),
+        ]);
+
+      case 'katori_side':
+        steps.add(
+          MarkingStep(
+            stepNumber: 1,
+            pieceId: piece.id,
+            title: 'Cut Katori Side Cradle (Pair)',
+            instruction:
+                'Cut 2 mirrored side cradle panels (${fmt(box.width)} × ${fmt(box.height)}) '
+                'on straight grain. Snip 1 notch on the front armhole scoop.',
+            highlightPath: piece.cutContour,
+            tip:
+                'Match curved inner edge to Katori Cup carefully without pulling the bias edge.',
+          ),
+        );
+
+      case 'sabya_belt':
+        steps.add(
+          MarkingStep(
+            stepNumber: 1,
+            pieceId: piece.id,
+            title: 'Cut Broad Midriff Yoke Belt',
+            instruction:
+                'Cut 2 main + 2 lining pieces (${fmt(box.width)} × ${fmt(box.height)}). '
+                'Fuse light cotton canvas interlining for firm bridal support.',
+            highlightPath: piece.cutContour,
+            tip:
+                'Top-stitch the lower edge from inside before joining side seams.',
+          ),
+        );
+
+      case 'bias_strip':
+        steps.add(
+          MarkingStep(
+            stepNumber: 1,
+            pieceId: piece.id,
+            title: 'Cut 45° Bias Piping / Facing Strip',
+            instruction:
+                'Cut strip ${fmt(box.width)} long × ${fmt(box.height)} wide strictly '
+                'along 45° diagonal bias so it hugs curved necklines without rippling.',
+            highlightPath: piece.cutContour,
+            tip:
+                'Join short ends at a 45° miter angle to eliminate bulk inside piping.',
+          ),
+        );
+
       default:
         steps.add(
           MarkingStep(

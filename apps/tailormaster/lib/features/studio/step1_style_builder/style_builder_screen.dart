@@ -216,32 +216,32 @@ class _BodyTab extends StatelessWidget {
               (
                 family: BlouseFamily.threeDart,
                 title: '3-Dart Basic',
-                badges: ['V1 Ready', session.opening.code],
+                badges: ['Classic', session.opening.code],
                 ready: true,
               ),
               (
                 family: BlouseFamily.fourDart,
-                title: '4-Dart Madras',
-                badges: const ['Phase 9'],
-                ready: false,
+                title: '4-Dart Fitted',
+                badges: ['Side Dart', session.opening.code],
+                ready: true,
               ),
               (
                 family: BlouseFamily.princess,
                 title: 'Princess Cut',
-                badges: const ['Phase 9'],
-                ready: false,
+                badges: ['2-Panel', session.opening.code],
+                ready: true,
               ),
               (
                 family: BlouseFamily.katori,
                 title: 'Katori Cup',
-                badges: const ['Phase 9'],
-                ready: false,
+                badges: const ['45° Bias', 'Belt'],
+                ready: true,
               ),
               (
                 family: BlouseFamily.sabyasachi,
-                title: 'Sabyasachi Hybrid',
-                badges: const ['Phase 9'],
-                ready: false,
+                title: 'Sabyasachi',
+                badges: const ['Bridal', 'Wide Belt'],
+                ready: true,
               ),
             ]
             .where(

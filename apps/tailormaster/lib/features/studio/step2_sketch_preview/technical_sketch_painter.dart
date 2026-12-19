@@ -82,6 +82,10 @@ class TechnicalSketchPainter extends CustomPainter {
       BasicSleeveStyle.elbow => (unit * 0.19, unit * 0.32, unit * 0.06),
       BasicSleeveStyle.threeQuarter => (unit * 0.20, unit * 0.44, unit * 0.07),
       BasicSleeveStyle.full => (unit * 0.20, unit * 0.54, unit * 0.075),
+      BasicSleeveStyle.puff => (unit * 0.22, unit * 0.20, unit * 0.08),
+      BasicSleeveStyle.bell => (unit * 0.24, unit * 0.32, -unit * 0.04),
+      BasicSleeveStyle.bishop => (unit * 0.22, unit * 0.48, unit * 0.10),
+      BasicSleeveStyle.angel => (unit * 0.24, unit * 0.18, -unit * 0.03),
     };
 
     Path buildSilhouette() {
@@ -335,6 +339,86 @@ class TechnicalSketchPainter extends CustomPainter {
           neckBotY - r,
         );
         path.lineTo(cx + neckHalfW, topY);
+      case BasicNeckStyle.sweetheart:
+        final depth = neckBotY - topY;
+        path.cubicTo(
+          cx - neckHalfW * 0.95,
+          topY + depth * 0.85,
+          cx - neckHalfW * 0.35,
+          topY + depth * 0.55,
+          cx,
+          neckBotY,
+        );
+        path.cubicTo(
+          cx + neckHalfW * 0.35,
+          topY + depth * 0.55,
+          cx + neckHalfW * 0.95,
+          topY + depth * 0.85,
+          cx + neckHalfW,
+          topY,
+        );
+      case BasicNeckStyle.matka || BasicNeckStyle.pan:
+        final bulge = style == BasicNeckStyle.matka ? 1.25 : 1.15;
+        final depth = neckBotY - topY;
+        path.cubicTo(
+          cx - neckHalfW * bulge,
+          topY + depth * 0.45,
+          cx - neckHalfW * bulge,
+          neckBotY,
+          cx,
+          neckBotY,
+        );
+        path.cubicTo(
+          cx + neckHalfW * bulge,
+          neckBotY,
+          cx + neckHalfW * bulge,
+          topY + depth * 0.45,
+          cx + neckHalfW,
+          topY,
+        );
+      case BasicNeckStyle.pentagon:
+        final midY = topY + (neckBotY - topY) * 0.65;
+        path.lineTo(cx - neckHalfW, midY);
+        path.lineTo(cx, neckBotY);
+        path.lineTo(cx + neckHalfW, midY);
+        path.lineTo(cx + neckHalfW, topY);
+      case BasicNeckStyle.glass:
+        final midY = topY + (neckBotY - topY) * 0.55;
+        path.lineTo(cx - neckHalfW * 1.08, midY);
+        path.lineTo(cx - neckHalfW * 0.68, neckBotY);
+        path.lineTo(cx + neckHalfW * 0.68, neckBotY);
+        path.lineTo(cx + neckHalfW * 1.08, midY);
+        path.lineTo(cx + neckHalfW, topY);
+      case BasicNeckStyle.keyhole:
+        final depth = neckBotY - topY;
+        path.quadraticBezierTo(
+          cx - neckHalfW * 0.4,
+          topY + depth * 0.25,
+          cx - neckHalfW * 0.22,
+          topY + depth * 0.35,
+        );
+        path.cubicTo(
+          cx - neckHalfW * 0.95,
+          topY + depth * 0.55,
+          cx - neckHalfW * 0.65,
+          neckBotY,
+          cx,
+          neckBotY,
+        );
+        path.cubicTo(
+          cx + neckHalfW * 0.65,
+          neckBotY,
+          cx + neckHalfW * 0.95,
+          topY + depth * 0.55,
+          cx + neckHalfW * 0.22,
+          topY + depth * 0.35,
+        );
+        path.quadraticBezierTo(
+          cx + neckHalfW * 0.4,
+          topY + depth * 0.25,
+          cx + neckHalfW,
+          topY,
+        );
       case BasicNeckStyle.round ||
           BasicNeckStyle.uDeep ||
           BasicNeckStyle.boat ||

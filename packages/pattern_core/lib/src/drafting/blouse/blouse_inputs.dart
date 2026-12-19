@@ -5,8 +5,17 @@ import '../../data/standard_blouse_sizes.dart';
 import '../../ir/annotations.dart';
 import '../../math/units.dart';
 
-/// Blouse construction family. Phase 3 implements [threeDart]; Phase 9 adds the rest.
-enum BlouseFamily { threeDart, fourDart, princess, katori, sabyasachi }
+/// Blouse construction family supported by the parametric drafting engine.
+enum BlouseFamily {
+  threeDart(label: '3-Dart Basic'),
+  fourDart(label: '4-Dart Fitted'),
+  princess(label: 'Princess Cut'),
+  katori(label: 'Katori'),
+  sabyasachi(label: 'Sabyasachi');
+
+  const BlouseFamily({required this.label});
+  final String label;
+}
 
 /// Placket opening placement (`FO` = Front Open, `BO` = Back Open).
 enum BlouseOpening {
@@ -31,21 +40,25 @@ enum ShoulderShape {
   double get slopeMm => inchToMm(slopeIn);
 }
 
-/// Base sleeve length styles implemented in Phase 3.
+/// Sleeve length & model styles supported by the parametric sleeve engine.
 enum BasicSleeveStyle {
   cap(label: 'Cap Sleeve', defaultLengthIn: 3.5),
   short(label: 'Short Sleeve', defaultLengthIn: 5.0),
   basic(label: 'Basic Sleeve', defaultLengthIn: null),
   elbow(label: 'Elbow Sleeve', defaultLengthIn: 10.5),
   threeQuarter(label: '3/4th Sleeve', defaultLengthIn: 16.0),
-  full(label: 'Full Sleeve', defaultLengthIn: 21.5);
+  full(label: 'Full Sleeve', defaultLengthIn: 21.5),
+  puff(label: 'Puff Sleeve', defaultLengthIn: 7.5),
+  bell(label: 'Bell Sleeve', defaultLengthIn: 11.5),
+  bishop(label: 'Bishop Sleeve', defaultLengthIn: 19.5),
+  angel(label: 'Angel Sleeve', defaultLengthIn: 6.5);
 
   const BasicSleeveStyle({required this.label, required this.defaultLengthIn});
   final String label;
   final double? defaultLengthIn;
 }
 
-/// Base front/back neckline shapes implemented in Phase 3.
+/// Front/back neckline shapes supported by the parametric neck generator.
 enum BasicNeckStyle {
   round(label: 'Round Neck'),
   uDeep(label: 'Deep U Neck'),
@@ -54,7 +67,13 @@ enum BasicNeckStyle {
   square(label: 'Square Neck'),
   roundSquare(label: 'Round Square'),
   boat(label: 'Boat Neck'),
-  close(label: 'Close Neck');
+  close(label: 'Close Neck'),
+  sweetheart(label: 'Sweetheart'),
+  matka(label: 'Matka / Pot'),
+  pan(label: 'Pan / Leaf'),
+  pentagon(label: 'Pentagon'),
+  glass(label: 'Glass Neck'),
+  keyhole(label: 'Keyhole');
 
   const BasicNeckStyle({required this.label});
   final String label;

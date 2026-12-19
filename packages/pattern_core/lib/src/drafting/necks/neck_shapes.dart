@@ -76,5 +76,88 @@ List<PathSegment> buildNeckCurveSegments({
       ),
       LineSegment(Vec2(neckTopX, bottomY + math.min(20.0, depth * 0.25)), end),
     ],
+    BasicNeckStyle.sweetheart => [
+      CubicSegment(
+        CubicBezier(
+          start,
+          Vec2(centerX + (maxX - centerX) * 0.42, bottomY + depth * 0.26),
+          Vec2(maxX * 0.92, bottomY + depth * 0.14),
+          Vec2(neckTopX + (maxX - neckTopX) * 0.18, bottomY + depth * 0.46),
+        ),
+      ),
+      LineSegment(
+        Vec2(neckTopX + (maxX - neckTopX) * 0.18, bottomY + depth * 0.46),
+        end,
+      ),
+    ],
+    BasicNeckStyle.matka => [
+      CubicSegment(
+        CubicBezier(
+          start,
+          Vec2(centerX + (maxX - centerX) * 0.95, bottomY),
+          Vec2(maxX + (maxX - centerX) * 0.20, bottomY + depth * 0.36),
+          Vec2(neckTopX + (maxX - neckTopX) * 0.08, bottomY + depth * 0.68),
+        ),
+      ),
+      CubicSegment(
+        CubicBezier(
+          Vec2(neckTopX + (maxX - neckTopX) * 0.08, bottomY + depth * 0.68),
+          Vec2(neckTopX - (neckTopX - centerX) * 0.08, bottomY + depth * 0.84),
+          Vec2(neckTopX, bottomY + depth * 0.92),
+          end,
+        ),
+      ),
+    ],
+    BasicNeckStyle.pan => [
+      CubicSegment(
+        CubicBezier(
+          start,
+          Vec2(centerX + (maxX - centerX) * 0.55, bottomY + depth * 0.05),
+          Vec2(maxX * 1.05, bottomY + depth * 0.32),
+          Vec2(maxX * 0.98, bottomY + depth * 0.62),
+        ),
+      ),
+      CubicSegment(
+        CubicBezier(
+          Vec2(maxX * 0.98, bottomY + depth * 0.62),
+          Vec2(neckTopX + (maxX - neckTopX) * 0.25, bottomY + depth * 0.82),
+          Vec2(neckTopX, bottomY + depth * 0.92),
+          end,
+        ),
+      ),
+    ],
+    BasicNeckStyle.pentagon => [
+      LineSegment(start, Vec2(neckTopX, bottomY + depth * 0.24)),
+      LineSegment(Vec2(neckTopX, bottomY + depth * 0.24), end),
+    ],
+    BasicNeckStyle.glass => [
+      LineSegment(start, Vec2(centerX + (neckTopX - centerX) * 0.72, bottomY)),
+      LineSegment(
+        Vec2(centerX + (neckTopX - centerX) * 0.72, bottomY),
+        Vec2(neckTopX + (maxX - neckTopX) * 0.14, bottomY + depth * 0.42),
+      ),
+      LineSegment(
+        Vec2(neckTopX + (maxX - neckTopX) * 0.14, bottomY + depth * 0.42),
+        end,
+      ),
+    ],
+    BasicNeckStyle.keyhole => [
+      CubicSegment(
+        CubicBezier(
+          start,
+          Vec2(centerX + (maxX - centerX) * 0.82, bottomY + depth * 0.04),
+          Vec2(maxX, bottomY + depth * 0.35),
+          Vec2(centerX + (neckTopX - centerX) * 0.28, bottomY + depth * 0.68),
+        ),
+      ),
+      CubicSegment(
+        CubicBezier(
+          Vec2(centerX + (neckTopX - centerX) * 0.28, bottomY + depth * 0.68),
+          Vec2(neckTopX * 0.68, bottomY + depth * 0.78),
+          Vec2(neckTopX * 0.95, bottomY + depth * 0.88),
+          end,
+        ),
+      ),
+    ],
   };
 }
