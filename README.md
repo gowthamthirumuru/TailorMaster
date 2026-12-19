@@ -27,5 +27,6 @@ flutter test apps/tailormaster
 ```
 
 ## Current Phase
-- **Phase 0 — Complete:** Git repo, Dart 3.9 pub workspace, `pattern_core` & `tailormaster` scaffolds, strict lints, core deps, starter branded shell (`Royal Navy & Gold`), and GitHub Actions CI.
-- **Next:** Phase 1 — Geometry kernel, exact unit conversions, canonical Pattern IR & validators.
+- **Phase 0 — Complete:** Git repo, Dart 3.9 pub workspace, `pattern_core` & `tailormaster` scaffolds, strict lints, core deps, offline fonts, starter branded shell, and GitHub Actions CI.
+- **Phase 1 — Complete:** Pure Dart geometry kernel (`vec2`, `cubic_bezier`, `polygon_ops`, `offset_curve`, `solvers`, `homography`, `units`), canonical ASTM D6673-aligned Pattern IR, and measurement/geometry validators (`27/27` tests green).
+- **Next:** Phase 2 — Design system, tokens, themes, `gen-l10n`, responsive phone/tablet shell & reusable widgets.
