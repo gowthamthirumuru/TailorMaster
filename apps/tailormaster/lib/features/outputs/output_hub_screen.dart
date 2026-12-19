@@ -121,14 +121,15 @@ class OutputHubScreen extends ConsumerWidget {
                 onTap: () => context.push('/outputs/$draftId/guide'),
               ),
               const SizedBox(height: TmSpace.xs),
-              const _OutputOptionCard(
+              _OutputOptionCard(
                 number: '02',
                 title: 'Tiled A4 / A3 PDF (100% Scale)',
                 subtitle:
                     'Printable sheets with tape-registration marks & 2" × 2" ruler check.',
                 icon: Icons.picture_as_pdf_outlined,
-                badgeLabel: 'PHASE 8',
-                isLive: false,
+                badgeLabel: 'READY',
+                isLive: true,
+                onTap: () => context.push('/outputs/$draftId/pdf'),
               ),
               const SizedBox(height: TmSpace.xs),
               const _OutputOptionCard(

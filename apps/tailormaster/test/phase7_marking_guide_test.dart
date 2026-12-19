@@ -29,9 +29,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Step-by-Step Marking Guide'), findsOneWidget);
-    expect(find.text('READY'), findsOneWidget);
+    expect(find.text('READY'), findsNWidgets(2));
     expect(find.text('Tiled A4 / A3 PDF (100% Scale)'), findsOneWidget);
-    expect(find.text('PHASE 8'), findsOneWidget);
     expect(find.text('A0 / 24" Roll Wide-Format PDF'), findsOneWidget);
     expect(find.text('Projector Cutting Mode'), findsOneWidget);
     await tester.scrollUntilVisible(

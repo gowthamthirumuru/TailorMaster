@@ -309,4 +309,30 @@ class TailorRepository {
   Future<void> restoreDraft(PatternDraft draft) async {
     await _db.into(_db.patternDrafts).insertOnConflictUpdate(draft);
   }
+
+  // ---------------------------------------------------------------------------
+  // Export History
+  // ---------------------------------------------------------------------------
+
+  Future<void> logExport({
+    required String draftId,
+    required String format,
+    required Map<String, Object?> settings,
+    String? filePath,
+  }) async {
+    final existing = await getDraft(draftId);
+    if (existing == null) return;
+    await _db
+        .into(_db.exportHistory)
+        .insert(
+          ExportHistoryCompanion.insert(
+            id: _uuid.v4(),
+            draftId: draftId,
+            format: format,
+            settingsJson: jsonEncode(settings),
+            filePath: Value(filePath),
+            createdAt: DateTime.now(),
+          ),
+        );
+  }
 }

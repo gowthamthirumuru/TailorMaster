@@ -9,6 +9,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/outputs/marking_guide/marking_guide_screen.dart';
 import '../../features/outputs/output_hub_screen.dart';
+import '../../features/outputs/tiled_pdf/tiled_pdf_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/studio/step1_style_builder/style_builder_screen.dart';
 import '../../features/studio/step2_sketch_preview/sketch_preview_screen.dart';
@@ -70,6 +71,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/outputs/:draftId/guide',
         builder: (context, state) =>
             MarkingGuideScreen(draftId: state.pathParameters['draftId']!),
+      ),
+      GoRoute(
+        path: '/outputs/:draftId/pdf',
+        builder: (context, state) =>
+            TiledPdfScreen(draftId: state.pathParameters['draftId']!),
       ),
       GoRoute(
         path: '/customers/:id',

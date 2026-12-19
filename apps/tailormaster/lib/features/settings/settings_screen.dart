@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pattern_core/pattern_core.dart';
+import 'package:printing/printing.dart';
 
 import '../../core/state/app_settings_provider.dart';
 import '../../core/theme/studio_themes.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
 import '../../l10n/app_localizations.dart';
+import '../outputs/tiled_pdf/tiled_pdf_renderer.dart';
 
 /// Settings screen providing live unit switching, default side seam margin,
 /// and all 7 studio color themes from DESIGN_PLAN.md.
@@ -85,6 +87,35 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: TmSpace.lg),
+          Text('Printer Calibration', style: context.tmText.titleMedium),
+          const SizedBox(height: TmSpace.xs),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.straighten_rounded, color: c.primary),
+              title: const Text('Print Calibration Ruler Only'),
+              subtitle: const Text(
+                '1-page A4 sheet with 2"×2", 5×5 cm squares & steel-ruler strip.',
+              ),
+              trailing: const Icon(Icons.print_outlined),
+              onTap: () async {
+                try {
+                  await Printing.layoutPdf(
+                    name: 'TailorMaster_Calibration_A4.pdf',
+                    onLayout: (_) => generateCalibrationRulerPdf(),
+                  );
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Could not open calibration print: $e'),
+                      ),
+                    );
+                  }
+                }
+              },
             ),
           ),
           const SizedBox(height: TmSpace.lg),
