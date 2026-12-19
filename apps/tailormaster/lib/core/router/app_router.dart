@@ -8,6 +8,8 @@ import '../../features/drafts/drafts_library_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/settings/settings_screen.dart';
+import '../../features/studio/step1_style_builder/style_builder_screen.dart';
+import '../../features/studio/step2_sketch_preview/sketch_preview_screen.dart';
 import '../../features/studio/step3_customer_link/customer_link_screen.dart';
 import '../../features/studio/step4_measurements/measurements_screen.dart';
 import '../../features/studio/step5_pattern_canvas/pattern_summary_screen.dart';
@@ -36,6 +38,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/studio/style',
+        builder: (context, state) => const StyleBuilderScreen(),
+      ),
+      GoRoute(
+        path: '/studio/preview',
+        builder: (context, state) => const SketchPreviewScreen(),
       ),
       GoRoute(
         path: '/studio/customer',
@@ -69,7 +79,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/studio',
-                builder: (context, state) => const MeasurementsScreen(),
+                builder: (context, state) => const StyleBuilderScreen(),
               ),
             ],
           ),

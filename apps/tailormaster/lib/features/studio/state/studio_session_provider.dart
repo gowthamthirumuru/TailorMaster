@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pattern_core/pattern_core.dart';
@@ -27,6 +29,10 @@ class StudioSessionState {
     this.customerId,
     this.customerName,
     this.measurementProfileId,
+    this.previewColorValue,
+    this.previewSwatchId,
+    this.fabricImagePath,
+    this.fabricTileScale = 1.0,
     this.undoStack = const [],
     this.redoStack = const [],
     this.isDirty = false,
@@ -47,6 +53,10 @@ class StudioSessionState {
   final String? customerId;
   final String? customerName;
   final String? measurementProfileId;
+  final int? previewColorValue;
+  final String? previewSwatchId;
+  final String? fabricImagePath;
+  final double fabricTileScale;
   final List<BlouseCustomization> undoStack;
   final List<BlouseCustomization> redoStack;
   final bool isDirty;
@@ -86,6 +96,13 @@ class StudioSessionState {
     String? customerName,
     bool clearCustomer = false,
     String? measurementProfileId,
+    int? previewColorValue,
+    bool clearPreviewColor = false,
+    String? previewSwatchId,
+    bool clearPreviewSwatch = false,
+    String? fabricImagePath,
+    bool clearFabricImage = false,
+    double? fabricTileScale,
     List<BlouseCustomization>? undoStack,
     List<BlouseCustomization>? redoStack,
     bool? isDirty,
@@ -107,6 +124,16 @@ class StudioSessionState {
     measurementProfileId: clearCustomer
         ? null
         : (measurementProfileId ?? this.measurementProfileId),
+    previewColorValue: clearPreviewColor
+        ? null
+        : (previewColorValue ?? this.previewColorValue),
+    previewSwatchId: clearPreviewSwatch
+        ? null
+        : (previewSwatchId ?? this.previewSwatchId),
+    fabricImagePath: clearFabricImage
+        ? null
+        : (fabricImagePath ?? this.fabricImagePath),
+    fabricTileScale: fabricTileScale ?? this.fabricTileScale,
     undoStack: undoStack ?? this.undoStack,
     redoStack: redoStack ?? this.redoStack,
     isDirty: isDirty ?? this.isDirty,
@@ -148,6 +175,7 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
 
   void loadFromDraft(PatternDraft draft, {String? customerName}) {
     final comps = decodeJsonMap(draft.selectedComponentsJson);
+    final preview = decodeJsonMap(draft.previewConfigJson);
     state = StudioSessionState(
       draftId: draft.id,
       title: draft.title,
@@ -182,7 +210,54 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       customerId: draft.customerId,
       customerName: customerName,
       measurementProfileId: draft.measurementProfileId,
+      previewColorValue: (preview['colorValue'] as num?)?.toInt(),
+      previewSwatchId: preview['swatchId'] as String?,
+      fabricImagePath: preview['fabricImagePath'] as String?,
+      fabricTileScale: ((preview['fabricTileScale'] as num?) ?? 1.0).toDouble(),
       isDirty: false,
+    );
+  }
+
+  void setPreviewColor(int? colorValue) {
+    state = state.copyWith(
+      previewColorValue: colorValue,
+      clearPreviewColor: colorValue == null,
+      clearPreviewSwatch: colorValue != null,
+      clearFabricImage: colorValue != null,
+      isDirty: true,
+    );
+  }
+
+  void setPreviewSwatch(String? swatchId) {
+    state = state.copyWith(
+      previewSwatchId: swatchId,
+      clearPreviewSwatch: swatchId == null,
+      clearPreviewColor: swatchId != null,
+      clearFabricImage: swatchId != null,
+      isDirty: true,
+    );
+  }
+
+  void setFabricImage(String? path) {
+    state = state.copyWith(
+      fabricImagePath: path,
+      clearFabricImage: path == null,
+      clearPreviewColor: path != null,
+      clearPreviewSwatch: path != null,
+      isDirty: true,
+    );
+  }
+
+  void setFabricTileScale(double scale) {
+    state = state.copyWith(fabricTileScale: scale.clamp(0.4, 2.5));
+  }
+
+  void clearPreviewFill() {
+    state = state.copyWith(
+      clearPreviewColor: true,
+      clearPreviewSwatch: true,
+      clearFabricImage: true,
+      isDirty: true,
     );
   }
 
@@ -292,6 +367,12 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
     final title = (customTitle?.trim().isNotEmpty == true)
         ? customTitle!.trim()
         : state.title;
+    final previewJson = jsonEncode({
+      'colorValue': state.previewColorValue,
+      'swatchId': state.previewSwatchId,
+      'fabricImagePath': state.fabricImagePath,
+      'fabricTileScale': state.fabricTileScale,
+    });
     final saved = await repo.upsertDraft(
       id: state.draftId,
       title: title,
@@ -299,6 +380,7 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       customerId: state.customerId,
       measurementProfileId: state.measurementProfileId,
       presetSize: state.presetSize,
+      previewConfigJson: previewJson,
     );
     state = state.copyWith(title: title, isDirty: false);
     return saved;

@@ -58,7 +58,7 @@ class HomeScreen extends ConsumerWidget {
                     subtitle: l10n.homeHeroSubtitle,
                     onTap: () {
                       ref.read(studioSessionProvider.notifier).startNew();
-                      context.push('/studio/customer');
+                      context.push('/studio/style');
                     },
                   ),
                   const SizedBox(height: TmSpace.sm),
