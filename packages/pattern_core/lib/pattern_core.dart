@@ -21,6 +21,18 @@ export 'src/ir/marking_step.dart';
 export 'src/ir/pattern_document.dart';
 export 'src/ir/pattern_piece.dart';
 
+// Standard data & fit presets
+export 'src/data/fit_presets.dart';
+export 'src/data/standard_blouse_sizes.dart';
+
+// Drafting engine & blouse builders
+export 'src/drafting/blouse/blouse_helpers.dart';
+export 'src/drafting/blouse/blouse_inputs.dart';
+export 'src/drafting/blouse/three_dart_blouse.dart';
+export 'src/drafting/drafting_engine.dart';
+export 'src/drafting/necks/neck_shapes.dart';
+export 'src/drafting/sleeves/sleeve_base.dart';
+
 // Validation & diagnostics
 export 'src/validation/diagnostics.dart';
 export 'src/validation/geometry_validator.dart';

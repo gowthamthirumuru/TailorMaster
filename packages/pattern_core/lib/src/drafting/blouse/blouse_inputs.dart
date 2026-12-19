@@ -1,0 +1,197 @@
+import 'package:meta/meta.dart';
+
+import '../../data/fit_presets.dart';
+import '../../data/standard_blouse_sizes.dart';
+import '../../ir/annotations.dart';
+import '../../math/units.dart';
+
+/// Blouse construction family. Phase 3 implements [threeDart]; Phase 9 adds the rest.
+enum BlouseFamily { threeDart, fourDart, princess, katori, sabyasachi }
+
+/// Placket opening placement (`FO` = Front Open, `BO` = Back Open).
+enum BlouseOpening {
+  frontOpen(code: 'FO', label: 'Front Open'),
+  backOpen(code: 'BO', label: 'Back Open');
+
+  const BlouseOpening({required this.code, required this.label});
+  final String code;
+  final String label;
+}
+
+/// Shoulder seam slope preset.
+enum ShoulderShape {
+  straight(label: 'Straight', slopeIn: 0.0),
+  slopedHalf(label: 'Sloped 0.5"', slopeIn: 0.5),
+  slopedThreeQuarter(label: 'Sloped 0.75"', slopeIn: 0.75);
+
+  const ShoulderShape({required this.label, required this.slopeIn});
+  final String label;
+  final double slopeIn;
+
+  double get slopeMm => inchToMm(slopeIn);
+}
+
+/// Base sleeve length styles implemented in Phase 3.
+enum BasicSleeveStyle {
+  cap(label: 'Cap Sleeve', defaultLengthIn: 3.5),
+  short(label: 'Short Sleeve', defaultLengthIn: 5.0),
+  basic(label: 'Basic Sleeve', defaultLengthIn: null),
+  elbow(label: 'Elbow Sleeve', defaultLengthIn: 10.5),
+  threeQuarter(label: '3/4th Sleeve', defaultLengthIn: 16.0),
+  full(label: 'Full Sleeve', defaultLengthIn: 21.5);
+
+  const BasicSleeveStyle({required this.label, required this.defaultLengthIn});
+  final String label;
+  final double? defaultLengthIn;
+}
+
+/// Base front/back neckline shapes implemented in Phase 3.
+enum BasicNeckStyle {
+  round(label: 'Round Neck'),
+  uDeep(label: 'Deep U Neck'),
+  vNeck(label: 'V Neck'),
+  curvedV(label: 'Curved V Neck'),
+  square(label: 'Square Neck'),
+  roundSquare(label: 'Round Square'),
+  boat(label: 'Boat Neck'),
+  close(label: 'Close Neck');
+
+  const BasicNeckStyle({required this.label});
+  final String label;
+}
+
+/// All fine-tuning customization parameters (matching & upgrading the Gen 1
+/// 16-field Customization Form with unclipped names and clear toggles).
+@immutable
+class BlouseCustomization {
+  const BlouseCustomization({
+    this.frontDartDistanceMm,
+    this.middleDartHeightMm,
+    this.middleDartHalfWidthMm,
+    this.frontNeckBroadMm,
+    this.backNeckBroadMm,
+    this.frontHookSideHeightMm,
+    this.pattiHookSideHeightMm,
+    this.pattiStitchSideHeightMm,
+    this.sideSeamMm,
+    this.hookSeamMm,
+    this.topMarginMm,
+    this.bottomMarginMm,
+    this.armStitchHeightMm,
+    this.shoulderShape = ShoulderShape.straight,
+    this.includeFrontSeamAllowance = true,
+    this.includeBackSeamAllowance = true,
+    this.paddedCups = false,
+    this.cutGrain = GrainType.straight,
+  });
+
+  final double? frontDartDistanceMm;
+  final double? middleDartHeightMm;
+  final double? middleDartHalfWidthMm;
+  final double? frontNeckBroadMm;
+  final double? backNeckBroadMm;
+  final double? frontHookSideHeightMm;
+  final double? pattiHookSideHeightMm;
+  final double? pattiStitchSideHeightMm;
+  final double? sideSeamMm;
+  final double? hookSeamMm;
+  final double? topMarginMm;
+  final double? bottomMarginMm;
+  final double? armStitchHeightMm;
+  final ShoulderShape shoulderShape;
+  final bool includeFrontSeamAllowance;
+  final bool includeBackSeamAllowance;
+  final bool paddedCups;
+  final GrainType cutGrain;
+
+  BlouseCustomization copyWith({
+    double? frontDartDistanceMm,
+    double? middleDartHeightMm,
+    double? middleDartHalfWidthMm,
+    double? frontNeckBroadMm,
+    double? backNeckBroadMm,
+    double? frontHookSideHeightMm,
+    double? pattiHookSideHeightMm,
+    double? pattiStitchSideHeightMm,
+    double? sideSeamMm,
+    double? hookSeamMm,
+    double? topMarginMm,
+    double? bottomMarginMm,
+    double? armStitchHeightMm,
+    ShoulderShape? shoulderShape,
+    bool? includeFrontSeamAllowance,
+    bool? includeBackSeamAllowance,
+    bool? paddedCups,
+    GrainType? cutGrain,
+  }) => BlouseCustomization(
+    frontDartDistanceMm: frontDartDistanceMm ?? this.frontDartDistanceMm,
+    middleDartHeightMm: middleDartHeightMm ?? this.middleDartHeightMm,
+    middleDartHalfWidthMm: middleDartHalfWidthMm ?? this.middleDartHalfWidthMm,
+    frontNeckBroadMm: frontNeckBroadMm ?? this.frontNeckBroadMm,
+    backNeckBroadMm: backNeckBroadMm ?? this.backNeckBroadMm,
+    frontHookSideHeightMm: frontHookSideHeightMm ?? this.frontHookSideHeightMm,
+    pattiHookSideHeightMm: pattiHookSideHeightMm ?? this.pattiHookSideHeightMm,
+    pattiStitchSideHeightMm:
+        pattiStitchSideHeightMm ?? this.pattiStitchSideHeightMm,
+    sideSeamMm: sideSeamMm ?? this.sideSeamMm,
+    hookSeamMm: hookSeamMm ?? this.hookSeamMm,
+    topMarginMm: topMarginMm ?? this.topMarginMm,
+    bottomMarginMm: bottomMarginMm ?? this.bottomMarginMm,
+    armStitchHeightMm: armStitchHeightMm ?? this.armStitchHeightMm,
+    shoulderShape: shoulderShape ?? this.shoulderShape,
+    includeFrontSeamAllowance:
+        includeFrontSeamAllowance ?? this.includeFrontSeamAllowance,
+    includeBackSeamAllowance:
+        includeBackSeamAllowance ?? this.includeBackSeamAllowance,
+    paddedCups: paddedCups ?? this.paddedCups,
+    cutGrain: cutGrain ?? this.cutGrain,
+  );
+}
+
+/// Complete input specification handed to the drafting engine.
+@immutable
+class BlouseDraftRequest {
+  const BlouseDraftRequest({
+    required this.id,
+    required this.measurements,
+    this.title,
+    this.family = BlouseFamily.threeDart,
+    this.opening = BlouseOpening.backOpen,
+    this.hasPatti = true,
+    this.sleeveStyle = BasicSleeveStyle.basic,
+    this.frontNeckStyle = BasicNeckStyle.round,
+    this.backNeckStyle = BasicNeckStyle.uDeep,
+    this.customization = const BlouseCustomization(),
+    this.fitPreset = FitPreset.standardBalanced,
+  });
+
+  final String id;
+  final String? title;
+  final BlouseMeasurements measurements;
+  final BlouseFamily family;
+  final BlouseOpening opening;
+  final bool hasPatti;
+  final BasicSleeveStyle sleeveStyle;
+  final BasicNeckStyle frontNeckStyle;
+  final BasicNeckStyle backNeckStyle;
+  final BlouseCustomization customization;
+  final FitPreset fitPreset;
+
+  String get templateId {
+    final patti = hasPatti ? 'wp' : 'wop';
+    return 'blouse.${family.name}.${opening.code.toLowerCase()}.$patti';
+  }
+
+  String get displayTitle {
+    if (title != null && title!.trim().isNotEmpty) return title!;
+    final familyLabel = switch (family) {
+      BlouseFamily.threeDart => '3-Dart Basic Blouse',
+      BlouseFamily.fourDart => '4-Dart Blouse',
+      BlouseFamily.princess => 'Princess Cut Blouse',
+      BlouseFamily.katori => 'Katori Blouse',
+      BlouseFamily.sabyasachi => 'Sabyasachi Blouse',
+    };
+    final pattiLabel = hasPatti ? 'With Patti' : 'Without Patti';
+    return '$familyLabel · ${opening.label} · $pattiLabel';
+  }
+}
