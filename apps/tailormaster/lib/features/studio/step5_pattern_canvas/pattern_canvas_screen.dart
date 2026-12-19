@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pattern_core/pattern_core.dart';
 
 import '../../../core/responsive/breakpoints.dart';
@@ -306,6 +307,47 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
                 ],
               );
             },
+          ),
+        ),
+        // Action strip — Output #1 Marking Guide & Output Hub
+        Container(
+          padding: const EdgeInsets.fromLTRB(TmSpace.sm, 6, TmSpace.sm, 4),
+          color: c.surface,
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  onPressed: () =>
+                      context.push('/outputs/${session.draftId}/guide'),
+                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  label: const Text(
+                    'Marking Guide',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: TmSpace.xs),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  onPressed: () => context.push('/outputs/${session.draftId}'),
+                  icon: const Icon(Icons.output_rounded, size: 18),
+                  label: const Text(
+                    'Export / Cut',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         // Legend strip

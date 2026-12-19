@@ -190,7 +190,7 @@ class TailorRepository {
     String? measurementProfileId,
     String? presetSize,
     String previewConfigJson = '{}',
-    String markingProgressJson = '[]',
+    String? markingProgressJson,
   }) async {
     final now = DateTime.now();
     final existing = await getDraft(id);
@@ -225,7 +225,7 @@ class TailorRepository {
               measurementsSnapshotJson: snapshotJson,
               overridesJson: overridesJson,
               previewConfigJson: previewConfigJson,
-              markingProgressJson: markingProgressJson,
+              markingProgressJson: markingProgressJson ?? '[]',
               createdAt: now,
               updatedAt: now,
             ),
@@ -243,7 +243,9 @@ class TailorRepository {
           measurementsSnapshotJson: Value(snapshotJson),
           overridesJson: Value(overridesJson),
           previewConfigJson: Value(previewConfigJson),
-          markingProgressJson: Value(markingProgressJson),
+          markingProgressJson: markingProgressJson == null
+              ? const Value.absent()
+              : Value(markingProgressJson),
           updatedAt: Value(now),
         ),
       );
@@ -276,6 +278,19 @@ class TailorRepository {
           ),
         );
     return (await getDraft(newId))!;
+  }
+
+  Future<void> updateMarkingProgress(
+    String id,
+    Iterable<String> completedStepKeys,
+  ) async {
+    final existing = await getDraft(id);
+    if (existing == null) return;
+    await (_db.update(_db.patternDrafts)..where((t) => t.id.equals(id))).write(
+      PatternDraftsCompanion(
+        markingProgressJson: Value(jsonEncode(completedStepKeys.toList())),
+      ),
+    );
   }
 
   Future<void> renameDraft(String id, String newTitle) async {

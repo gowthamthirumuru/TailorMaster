@@ -7,6 +7,8 @@ import '../../features/customers/customers_list_screen.dart';
 import '../../features/drafts/drafts_library_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/outputs/marking_guide/marking_guide_screen.dart';
+import '../../features/outputs/output_hub_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/studio/step1_style_builder/style_builder_screen.dart';
 import '../../features/studio/step2_sketch_preview/sketch_preview_screen.dart';
@@ -58,6 +60,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/studio/canvas',
         builder: (context, state) => const PatternCanvasScreen(),
+      ),
+      GoRoute(
+        path: '/outputs/:draftId',
+        builder: (context, state) =>
+            OutputHubScreen(draftId: state.pathParameters['draftId']!),
+      ),
+      GoRoute(
+        path: '/outputs/:draftId/guide',
+        builder: (context, state) =>
+            MarkingGuideScreen(draftId: state.pathParameters['draftId']!),
       ),
       GoRoute(
         path: '/customers/:id',

@@ -33,6 +33,7 @@ class StudioSessionState {
     this.previewSwatchId,
     this.fabricImagePath,
     this.fabricTileScale = 1.0,
+    this.completedMarkingSteps = const {},
     this.undoStack = const [],
     this.redoStack = const [],
     this.isDirty = false,
@@ -57,6 +58,7 @@ class StudioSessionState {
   final String? previewSwatchId;
   final String? fabricImagePath;
   final double fabricTileScale;
+  final Set<String> completedMarkingSteps;
   final List<BlouseCustomization> undoStack;
   final List<BlouseCustomization> redoStack;
   final bool isDirty;
@@ -103,6 +105,7 @@ class StudioSessionState {
     String? fabricImagePath,
     bool clearFabricImage = false,
     double? fabricTileScale,
+    Set<String>? completedMarkingSteps,
     List<BlouseCustomization>? undoStack,
     List<BlouseCustomization>? redoStack,
     bool? isDirty,
@@ -134,6 +137,7 @@ class StudioSessionState {
         ? null
         : (fabricImagePath ?? this.fabricImagePath),
     fabricTileScale: fabricTileScale ?? this.fabricTileScale,
+    completedMarkingSteps: completedMarkingSteps ?? this.completedMarkingSteps,
     undoStack: undoStack ?? this.undoStack,
     redoStack: redoStack ?? this.redoStack,
     isDirty: isDirty ?? this.isDirty,
@@ -214,6 +218,7 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       previewSwatchId: preview['swatchId'] as String?,
       fabricImagePath: preview['fabricImagePath'] as String?,
       fabricTileScale: ((preview['fabricTileScale'] as num?) ?? 1.0).toDouble(),
+      completedMarkingSteps: _decodeStepKeys(draft.markingProgressJson),
       isDirty: false,
     );
   }
@@ -362,6 +367,40 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
     updateCustomization(const BlouseCustomization());
   }
 
+  static Set<String> _decodeStepKeys(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString()).toSet();
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  Future<void> toggleMarkingStep(String stepKey) async {
+    final next = Set<String>.from(state.completedMarkingSteps);
+    if (!next.remove(stepKey)) {
+      next.add(stepKey);
+    }
+    state = state.copyWith(completedMarkingSteps: next);
+    try {
+      await ref
+          .read(tailorRepositoryProvider)
+          .updateMarkingProgress(state.draftId, next);
+    } catch (_) {
+      // Unsaved draft or test stub without DB; in-memory state stays updated.
+    }
+  }
+
+  Future<void> resetMarkingProgress() async {
+    state = state.copyWith(completedMarkingSteps: const {});
+    try {
+      await ref
+          .read(tailorRepositoryProvider)
+          .updateMarkingProgress(state.draftId, const []);
+    } catch (_) {}
+  }
+
   Future<PatternDraft> saveDraft({String? customTitle}) async {
     final repo = ref.read(tailorRepositoryProvider);
     final title = (customTitle?.trim().isNotEmpty == true)
@@ -381,6 +420,7 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       measurementProfileId: state.measurementProfileId,
       presetSize: state.presetSize,
       previewConfigJson: previewJson,
+      markingProgressJson: jsonEncode(state.completedMarkingSteps.toList()),
     );
     state = state.copyWith(title: title, isDirty: false);
     return saved;

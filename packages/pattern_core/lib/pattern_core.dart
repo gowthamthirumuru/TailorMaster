@@ -30,6 +30,7 @@ export 'src/drafting/blouse/blouse_helpers.dart';
 export 'src/drafting/blouse/blouse_inputs.dart';
 export 'src/drafting/blouse/three_dart_blouse.dart';
 export 'src/drafting/drafting_engine.dart';
+export 'src/drafting/marking_guide_generator.dart';
 export 'src/drafting/necks/neck_shapes.dart';
 export 'src/drafting/sleeves/sleeve_base.dart';
 
