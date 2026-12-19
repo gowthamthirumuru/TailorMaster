@@ -29,4 +29,5 @@ flutter test apps/tailormaster
 ## Current Phase
 - **Phase 0 — Complete:** Git repo, Dart 3.9 pub workspace, `pattern_core` & `tailormaster` scaffolds, strict lints, core deps, offline fonts, starter branded shell, and GitHub Actions CI.
 - **Phase 1 — Complete:** Pure Dart geometry kernel (`vec2`, `cubic_bezier`, `polygon_ops`, `offset_curve`, `solvers`, `homography`, `units`), canonical ASTM D6673-aligned Pattern IR, and measurement/geometry validators (`27/27` tests green).
-- **Next:** Phase 2 — Design system, tokens, themes, `gen-l10n`, responsive phone/tablet shell & reusable widgets.
+- **Phase 2 — Complete:** Design tokens, 7 studio themes + 3 projector palettes, `gen-l10n`, responsive phone/tablet shell (`NavigationBar` ↔ `NavigationRail`), GoRouter, `AppSettings`, reusable `Tm*` widget library, Onboarding, Home Dashboard & Settings (`5/5` widget tests green, including `360×640` at `1.3×` text scale).
+- **Next:** Phase 3 — `3-Dart Basic Blouse` parametric drafting engine (`FO/BO`, `WP/WOP`), `Size 28–46` chart + odd-size interpolation, basic sleeves/necks & modular anchor composer.
