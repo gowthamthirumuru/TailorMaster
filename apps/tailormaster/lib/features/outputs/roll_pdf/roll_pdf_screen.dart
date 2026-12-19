@@ -117,6 +117,7 @@ class _RollPdfScreenState extends ConsumerState<RollPdfScreen> {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(
@@ -124,8 +125,11 @@ class _RollPdfScreenState extends ConsumerState<RollPdfScreen> {
               vertical: TmSpace.xs,
             ),
             color: c.surfaceMuted,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: TmSpace.xs,
+              runSpacing: 2,
               children: [
                 Text(
                   _roll.label,
@@ -296,12 +300,15 @@ class _MetricTile extends StatelessWidget {
     final c = context.tmColors;
     return Column(
       children: [
-        Text(
-          value,
-          style: context.tmText.titleMedium?.copyWith(
-            fontFamily: 'JetBrainsMono',
-            color: c.primary,
-            fontWeight: FontWeight.w700,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: context.tmText.titleMedium?.copyWith(
+              fontFamily: 'JetBrainsMono',
+              color: c.primary,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         const SizedBox(height: 2),

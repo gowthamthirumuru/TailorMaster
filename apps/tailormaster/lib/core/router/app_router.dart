@@ -13,6 +13,7 @@ import '../../features/outputs/projector/projector_screen.dart';
 import '../../features/outputs/roll_pdf/roll_pdf_screen.dart';
 import '../../features/outputs/tiled_pdf/tiled_pdf_screen.dart';
 import '../../features/outputs/vector/vector_export_screen.dart';
+import '../../features/settings/guides_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/studio/step1_style_builder/style_builder_screen.dart';
 import '../../features/studio/step2_sketch_preview/sketch_preview_screen.dart';
@@ -44,6 +45,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/guides',
+        builder: (context, state) => const GuidesScreen(),
       ),
       GoRoute(
         path: '/studio/style',

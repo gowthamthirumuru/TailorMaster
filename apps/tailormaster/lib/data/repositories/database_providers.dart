@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../db/app_database.dart';
+import 'backup_service.dart';
 import 'tailor_repository.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -11,6 +12,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 final tailorRepositoryProvider = Provider<TailorRepository>(
   (ref) => TailorRepository(ref.watch(appDatabaseProvider)),
+);
+
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(ref.watch(appDatabaseProvider)),
 );
 
 final customersStreamProvider = StreamProvider.family<List<Customer>, String>(

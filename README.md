@@ -43,4 +43,9 @@ flutter test apps/tailormaster
   - **10C Output #4 — Projector Cutting Mode** (`ProjectorScreen`: 4-corner `Homography3x3` keystone calibration, draggable handles + `±1 px` D-pad, Dark/Light/Neon palettes, mirror/rotate/scale-lock, wake-lock & wired HDMI help sheet).
   - **10D Output #5 — Plotter & Laser Vector Exports** (`svg_exporter.dart`, ASTM D6673 `dxf_exporter.dart` w/ layers `1/4/7/8/11/13/14`, HPGL `hpgl_exporter.dart` at `40 units/mm`, `VectorExportScreen`).
   - All 5 outputs marked **`READY`** in `OutputHubScreen` (`57/57` `pattern_core` + `28/28` Flutter tests green!).
-- **Next:** Phase 11 — **QA Hardening, Physical Muslin Fit Validation, `.zip` Backup/Restore & Store Readiness** (and Phase 12 Play Store / App Store release).
+- **Phase 11 — Complete *(Code Hardening Complete; Physical Muslin QA Checklist In-App)*:**
+  - **Local `.zip` Backup & Atomic Restore** (`BackupService`: exports all 5 Drift tables with `manifest.json` + CRC32 checksum, validates strictly before mutating DB, rolls back atomically on error).
+  - **In-App Guides & Muslin Fit-Validation Checklist** (`GuidesScreen` `/guides`: *How to Measure*, *How to Tape PDFs*, *Quick Fit Doctor*, and persisted sizes `30–46` + 7-point fit audit checklist).
+  - **Settings & Privacy** (`SettingsScreen`: `.zip` export/restore, calibration ruler, Guides link, all 7 themes, offline-first privacy card).
+  - **Golden & Accessibility QA** (byte-deterministic SVG/DXF/HPGL regressions across all 5 blouse families, `360×640 @ 1.3×` text-scale overflow fixes on `RollPdfScreen` & `GuidesScreen`, all 7 themes verified) (`62/62` `pattern_core` + `33/33` Flutter tests green!).
+- **Next:** Phase 12 — **Production Release & Store Readiness** (Android upload keystore & Play App Signing, resolve Gradle network download, Privacy Policy URL, store assets/screenshots, iOS macOS CI signing, staged rollout). *(Before public launch: complete the hands-on muslin test garments & steel-ruler print check in `Guides → Muslin QA`.)*
