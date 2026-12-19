@@ -12,7 +12,7 @@ import '../../features/studio/step1_style_builder/style_builder_screen.dart';
 import '../../features/studio/step2_sketch_preview/sketch_preview_screen.dart';
 import '../../features/studio/step3_customer_link/customer_link_screen.dart';
 import '../../features/studio/step4_measurements/measurements_screen.dart';
-import '../../features/studio/step5_pattern_canvas/pattern_summary_screen.dart';
+import '../../features/studio/step5_pattern_canvas/pattern_canvas_screen.dart';
 import '../state/app_settings_provider.dart';
 import 'app_shell.dart';
 
@@ -57,7 +57,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/studio/canvas',
-        builder: (context, state) => const PatternSummaryScreen(),
+        builder: (context, state) => const PatternCanvasScreen(),
       ),
       GoRoute(
         path: '/customers/:id',
