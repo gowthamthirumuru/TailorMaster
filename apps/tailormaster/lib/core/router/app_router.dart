@@ -9,7 +9,10 @@ import '../../features/home/home_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/outputs/marking_guide/marking_guide_screen.dart';
 import '../../features/outputs/output_hub_screen.dart';
+import '../../features/outputs/projector/projector_screen.dart';
+import '../../features/outputs/roll_pdf/roll_pdf_screen.dart';
 import '../../features/outputs/tiled_pdf/tiled_pdf_screen.dart';
+import '../../features/outputs/vector/vector_export_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/studio/step1_style_builder/style_builder_screen.dart';
 import '../../features/studio/step2_sketch_preview/sketch_preview_screen.dart';
@@ -76,6 +79,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/outputs/:draftId/pdf',
         builder: (context, state) =>
             TiledPdfScreen(draftId: state.pathParameters['draftId']!),
+      ),
+      GoRoute(
+        path: '/outputs/:draftId/roll',
+        builder: (context, state) =>
+            RollPdfScreen(draftId: state.pathParameters['draftId']!),
+      ),
+      GoRoute(
+        path: '/outputs/:draftId/projector',
+        builder: (context, state) =>
+            ProjectorScreen(draftId: state.pathParameters['draftId']!),
+      ),
+      GoRoute(
+        path: '/outputs/:draftId/vector',
+        builder: (context, state) =>
+            VectorExportScreen(draftId: state.pathParameters['draftId']!),
       ),
       GoRoute(
         path: '/customers/:id',

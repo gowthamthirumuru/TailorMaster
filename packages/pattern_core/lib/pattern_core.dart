@@ -40,7 +40,11 @@ export 'src/drafting/necks/neck_shapes.dart';
 export 'src/drafting/sleeves/sleeve_base.dart';
 
 // Exporters & layout planners
+export 'src/export/dxf_exporter.dart';
+export 'src/export/fabric_nester.dart';
+export 'src/export/hpgl_exporter.dart';
 export 'src/export/pdf_tile_planner.dart';
+export 'src/export/svg_exporter.dart';
 
 // Validation & diagnostics
 export 'src/validation/diagnostics.dart';

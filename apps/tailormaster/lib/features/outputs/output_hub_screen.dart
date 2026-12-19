@@ -132,34 +132,37 @@ class OutputHubScreen extends ConsumerWidget {
                 onTap: () => context.push('/outputs/$draftId/pdf'),
               ),
               const SizedBox(height: TmSpace.xs),
-              const _OutputOptionCard(
+              _OutputOptionCard(
                 number: '03',
                 title: 'A0 / 24" Roll Wide-Format PDF',
                 subtitle:
                     'Nested single-sheet copy-shop layout with fabric meterage estimate.',
                 icon: Icons.view_quilt_outlined,
-                badgeLabel: 'PHASE 10',
-                isLive: false,
+                badgeLabel: 'READY',
+                isLive: true,
+                onTap: () => context.push('/outputs/$draftId/roll'),
               ),
               const SizedBox(height: TmSpace.xs),
-              const _OutputOptionCard(
+              _OutputOptionCard(
                 number: '04',
                 title: 'Projector Cutting Mode',
                 subtitle:
                     '4-corner keystone calibration, wake-lock & dark/light/neon palettes.',
                 icon: Icons.videocam_outlined,
-                badgeLabel: 'PHASE 10',
-                isLive: false,
+                badgeLabel: 'READY',
+                isLive: true,
+                onTap: () => context.push('/outputs/$draftId/projector'),
               ),
               const SizedBox(height: TmSpace.xs),
-              const _OutputOptionCard(
+              _OutputOptionCard(
                 number: '05',
                 title: 'Plotter & Laser Exports (.plt, .dxf, .svg)',
                 subtitle:
                     'ASTM D6673 layered CAD files ready for industrial cutters.',
                 icon: Icons.precision_manufacturing_outlined,
-                badgeLabel: 'PHASE 10',
-                isLive: false,
+                badgeLabel: 'READY',
+                isLive: true,
+                onTap: () => context.push('/outputs/$draftId/vector'),
               ),
               const SizedBox(height: TmSpace.lg),
               TmButton(
