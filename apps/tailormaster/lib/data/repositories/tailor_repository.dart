@@ -1,0 +1,297 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:pattern_core/pattern_core.dart';
+import 'package:uuid/uuid.dart';
+
+import '../db/app_database.dart';
+import 'serialization.dart';
+
+/// Offline-first repository wrapping Drift streams and atomic transactions
+/// for Customers, Measurement Profiles, and Pattern Drafts.
+class TailorRepository {
+  TailorRepository(this._db, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+
+  final AppDatabase _db;
+  final Uuid _uuid;
+
+  // ---------------------------------------------------------------------------
+  // Customers
+  // ---------------------------------------------------------------------------
+
+  Stream<List<Customer>> watchCustomers({String query = ''}) {
+    final q = query.trim().toLowerCase();
+    final stmt = _db.select(_db.customers)
+      ..orderBy([(t) => OrderingTerm.asc(t.name)]);
+    return stmt.watch().map((rows) {
+      if (q.isEmpty) return rows;
+      return rows
+          .where(
+            (c) =>
+                c.name.toLowerCase().contains(q) ||
+                c.customerCode.toLowerCase().contains(q) ||
+                (c.phone?.toLowerCase().contains(q) ?? false),
+          )
+          .toList();
+    });
+  }
+
+  Future<Customer?> getCustomer(String id) {
+    return (_db.select(
+      _db.customers,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<Customer> createCustomer({
+    required String name,
+    String? phone,
+    String? notes,
+  }) async {
+    final now = DateTime.now();
+    final existingCount = await _db.customers.count().getSingle();
+    final code = 'TM-${(existingCount + 1).toString().padLeft(4, '0')}';
+    final id = _uuid.v4();
+
+    // Handle gap/collision cleanly if earlier customers were deleted.
+    var finalCode = code;
+    var suffix = existingCount + 1;
+    while (await (_db.select(
+          _db.customers,
+        )..where((t) => t.customerCode.equals(finalCode))).getSingleOrNull() !=
+        null) {
+      suffix++;
+      finalCode = 'TM-${suffix.toString().padLeft(4, '0')}';
+    }
+
+    await _db
+        .into(_db.customers)
+        .insert(
+          CustomersCompanion.insert(
+            id: id,
+            customerCode: finalCode,
+            name: name.trim(),
+            phone: Value(phone?.trim().isEmpty == true ? null : phone?.trim()),
+            notes: Value(notes?.trim().isEmpty == true ? null : notes?.trim()),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return (await getCustomer(id))!;
+  }
+
+  Future<void> deleteCustomer(String id) async {
+    await (_db.delete(_db.customers)..where((t) => t.id.equals(id))).go();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Measurement Profiles (supports Regular / Trial 1 / Final Fit versions)
+  // ---------------------------------------------------------------------------
+
+  Stream<List<MeasurementProfile>> watchProfilesForCustomer(String customerId) {
+    return (_db.select(_db.measurementProfiles)
+          ..where((t) => t.customerId.equals(customerId))
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+        .watch();
+  }
+
+  Future<MeasurementProfile> saveMeasurementProfile({
+    String? existingId,
+    String? customerId,
+    required String label,
+    required BlouseMeasurements measurements,
+    String? presetSize,
+    String? notes,
+  }) async {
+    final now = DateTime.now();
+    final id = existingId ?? _uuid.v4();
+    final json = encodeBlouseMeasurements(measurements);
+
+    if (existingId == null) {
+      await _db
+          .into(_db.measurementProfiles)
+          .insert(
+            MeasurementProfilesCompanion.insert(
+              id: id,
+              customerId: Value(customerId),
+              label: label.trim(),
+              presetSize: Value(presetSize),
+              source: Value(measurements.source.name),
+              measurementsJson: json,
+              notes: Value(
+                notes?.trim().isEmpty == true ? null : notes?.trim(),
+              ),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    } else {
+      await (_db.update(
+        _db.measurementProfiles,
+      )..where((t) => t.id.equals(existingId))).write(
+        MeasurementProfilesCompanion(
+          label: Value(label.trim()),
+          presetSize: Value(presetSize),
+          source: Value(measurements.source.name),
+          measurementsJson: Value(json),
+          notes: Value(notes?.trim().isEmpty == true ? null : notes?.trim()),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+    return (_db.select(
+      _db.measurementProfiles,
+    )..where((t) => t.id.equals(id))).getSingle();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pattern Drafts (immutable measurement snapshots!)
+  // ---------------------------------------------------------------------------
+
+  Stream<List<PatternDraft>> watchDrafts({String query = '', int? limit}) {
+    final q = query.trim().toLowerCase();
+    final stmt = _db.select(_db.patternDrafts)
+      ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]);
+    return stmt.watch().map((rows) {
+      var filtered = rows;
+      if (q.isNotEmpty) {
+        filtered = rows
+            .where(
+              (d) =>
+                  d.title.toLowerCase().contains(q) ||
+                  d.templateId.toLowerCase().contains(q),
+            )
+            .toList();
+      }
+      if (limit != null && filtered.length > limit) {
+        return filtered.sublist(0, limit);
+      }
+      return filtered;
+    });
+  }
+
+  Stream<List<PatternDraft>> watchDraftsForCustomer(String customerId) {
+    return (_db.select(_db.patternDrafts)
+          ..where((t) => t.customerId.equals(customerId))
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+        .watch();
+  }
+
+  Future<PatternDraft?> getDraft(String id) {
+    return (_db.select(
+      _db.patternDrafts,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<PatternDraft> upsertDraft({
+    required String id,
+    required String title,
+    required BlouseDraftRequest request,
+    String? customerId,
+    String? measurementProfileId,
+    String? presetSize,
+    String previewConfigJson = '{}',
+    String markingProgressJson = '[]',
+  }) async {
+    final now = DateTime.now();
+    final existing = await getDraft(id);
+
+    final selectedJson = encodeSelectedComponents(
+      family: request.family,
+      opening: request.opening,
+      hasPatti: request.hasPatti,
+      sleeveStyle: request.sleeveStyle,
+      frontNeckStyle: request.frontNeckStyle,
+      backNeckStyle: request.backNeckStyle,
+      fitPresetId: request.fitPreset.id,
+      presetSize: presetSize,
+    );
+
+    // Immutable snapshot copy captured inside the draft row itself!
+    final snapshotJson = encodeBlouseMeasurements(request.measurements);
+    final overridesJson = encodeBlouseCustomization(request.customization);
+
+    if (existing == null) {
+      await _db
+          .into(_db.patternDrafts)
+          .insert(
+            PatternDraftsCompanion.insert(
+              id: id,
+              title: title.trim(),
+              customerId: Value(customerId),
+              measurementProfileId: Value(measurementProfileId),
+              templateId: request.templateId,
+              formulaVersion: '1.0.0',
+              selectedComponentsJson: selectedJson,
+              measurementsSnapshotJson: snapshotJson,
+              overridesJson: overridesJson,
+              previewConfigJson: previewConfigJson,
+              markingProgressJson: markingProgressJson,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    } else {
+      await (_db.update(
+        _db.patternDrafts,
+      )..where((t) => t.id.equals(id))).write(
+        PatternDraftsCompanion(
+          title: Value(title.trim()),
+          customerId: Value(customerId),
+          measurementProfileId: Value(measurementProfileId),
+          templateId: Value(request.templateId),
+          selectedComponentsJson: Value(selectedJson),
+          measurementsSnapshotJson: Value(snapshotJson),
+          overridesJson: Value(overridesJson),
+          previewConfigJson: Value(previewConfigJson),
+          markingProgressJson: Value(markingProgressJson),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+    return (await getDraft(id))!;
+  }
+
+  Future<PatternDraft> duplicateDraft(PatternDraft source) async {
+    final now = DateTime.now();
+    final newId = _uuid.v4();
+    await _db
+        .into(_db.patternDrafts)
+        .insert(
+          PatternDraftsCompanion.insert(
+            id: newId,
+            title: '${source.title} (Copy)',
+            customerId: Value(source.customerId),
+            measurementProfileId: Value(source.measurementProfileId),
+            garmentCategory: Value(source.garmentCategory),
+            templateId: source.templateId,
+            formulaVersion: source.formulaVersion,
+            selectedComponentsJson: source.selectedComponentsJson,
+            measurementsSnapshotJson: source.measurementsSnapshotJson,
+            overridesJson: source.overridesJson,
+            previewConfigJson: source.previewConfigJson,
+            markingProgressJson: jsonEncode(const <int>[]),
+            thumbnailSvg: Value(source.thumbnailSvg),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return (await getDraft(newId))!;
+  }
+
+  Future<void> renameDraft(String id, String newTitle) async {
+    await (_db.update(_db.patternDrafts)..where((t) => t.id.equals(id))).write(
+      PatternDraftsCompanion(
+        title: Value(newTitle.trim()),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> deleteDraft(String id) async {
+    await (_db.delete(_db.patternDrafts)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<void> restoreDraft(PatternDraft draft) async {
+    await _db.into(_db.patternDrafts).insertOnConflictUpdate(draft);
+  }
+}

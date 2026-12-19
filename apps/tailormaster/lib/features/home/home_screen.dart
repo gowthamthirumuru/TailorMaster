@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/responsive/breakpoints.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/repositories/database_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../studio/state/studio_session_provider.dart';
 
 /// Home Dashboard matching DESIGN_PLAN.md Section 5.2.
 class HomeScreen extends ConsumerWidget {
@@ -54,7 +56,10 @@ class HomeScreen extends ConsumerWidget {
                   _HeroBlouseCard(
                     title: l10n.homeHeroTitle,
                     subtitle: l10n.homeHeroSubtitle,
-                    onTap: () => context.go('/studio'),
+                    onTap: () {
+                      ref.read(studioSessionProvider.notifier).startNew();
+                      context.push('/studio/customer');
+                    },
                   ),
                   const SizedBox(height: TmSpace.sm),
                   Wrap(
@@ -90,47 +95,90 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: TmSpace.xl),
                   Text(l10n.homeRecentDrafts, style: context.tmText.titleLarge),
                   const SizedBox(height: TmSpace.sm),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(TmSpace.lg),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: c.accentSoft,
-                              borderRadius: TmRadius.inputAll,
-                            ),
-                            child: Icon(
-                              Icons.architecture_outlined,
-                              color: c.accentText,
-                            ),
-                          ),
-                          const SizedBox(width: TmSpace.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.homeEmptyTitle,
-                                  style: context.tmText.titleMedium,
+                  ref
+                      .watch(recentDraftsProvider)
+                      .when(
+                        data: (drafts) {
+                          if (drafts.isEmpty) {
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(TmSpace.lg),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: c.accentSoft,
+                                        borderRadius: TmRadius.inputAll,
+                                      ),
+                                      child: Icon(
+                                        Icons.architecture_outlined,
+                                        color: c.accentText,
+                                      ),
+                                    ),
+                                    const SizedBox(width: TmSpace.md),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            l10n.homeEmptyTitle,
+                                            style: context.tmText.titleMedium,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            l10n.homeEmptyBody,
+                                            style: context.tmText.bodyMedium
+                                                ?.copyWith(
+                                                  color: c.inkSecondary,
+                                                  fontSize: 13,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  l10n.homeEmptyBody,
-                                  style: context.tmText.bodyMedium?.copyWith(
-                                    color: c.inkSecondary,
-                                    fontSize: 13,
+                              ),
+                            );
+                          }
+                          return Column(
+                            children: [
+                              for (final d in drafts)
+                                Card(
+                                  margin: const EdgeInsets.only(
+                                    bottom: TmSpace.xs,
+                                  ),
+                                  child: ListTile(
+                                    leading: Icon(
+                                      Icons.architecture_outlined,
+                                      color: c.primary,
+                                    ),
+                                    title: Text(d.title),
+                                    subtitle: Text(d.templateId),
+                                    trailing: const Icon(
+                                      Icons.arrow_forward_ios,
+                                      size: 14,
+                                    ),
+                                    onTap: () {
+                                      ref
+                                          .read(studioSessionProvider.notifier)
+                                          .loadFromDraft(d);
+                                      context.push('/studio/canvas');
+                                    },
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
+                        loading: () => const LinearProgressIndicator(),
+                        error: (e, _) => TmBanner(
+                          tone: TmBannerTone.error,
+                          message: 'Could not load drafts: $e',
+                        ),
                       ),
-                    ),
-                  ),
                 ],
               ),
             ),

@@ -6,6 +6,7 @@ import 'package:tailormaster/app.dart';
 import 'package:tailormaster/core/state/app_settings_provider.dart';
 import 'package:tailormaster/core/theme/studio_themes.dart';
 import 'package:tailormaster/core/widgets/widgets.dart';
+import 'package:tailormaster/data/repositories/database_providers.dart';
 
 void main() {
   Future<SharedPreferences> onboardedPrefs() async {
@@ -23,7 +24,10 @@ void main() {
     final prefs = await onboardedPrefs();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recentDraftsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
         child: MediaQuery(
           data: const MediaQueryData(
             size: Size(360, 640),
@@ -52,7 +56,10 @@ void main() {
     final prefs = await onboardedPrefs();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recentDraftsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
         child: const TailorMasterApp(),
       ),
     );
@@ -67,7 +74,10 @@ void main() {
     final prefs = await onboardedPrefs();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recentDraftsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
         child: const TailorMasterApp(),
       ),
     );

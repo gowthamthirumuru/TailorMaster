@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tailormaster/app.dart';
 import 'package:tailormaster/core/state/app_settings_provider.dart';
+import 'package:tailormaster/data/repositories/database_providers.dart';
 
 void main() {
   testWidgets('first launch opens onboarding and enters Home on finish', (
@@ -13,7 +14,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recentDraftsProvider.overrideWith((_) => Stream.value(const [])),
+        ],
         child: const TailorMasterApp(),
       ),
     );

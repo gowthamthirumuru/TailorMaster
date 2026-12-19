@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/widgets.dart';
+import '../../data/repositories/database_providers.dart';
+import '../../l10n/app_localizations.dart';
+
+/// Alphabetical searchable directory of saved customers.
+class CustomersListScreen extends ConsumerStatefulWidget {
+  const CustomersListScreen({super.key});
+
+  @override
+  ConsumerState<CustomersListScreen> createState() =>
+      _CustomersListScreenState();
+}
+
+class _CustomersListScreenState extends ConsumerState<CustomersListScreen> {
+  String _query = '';
+
+  Future<void> _addCustomer() async {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+
+    final ok = await showTmBottomSheet<bool>(
+      context: context,
+      title: 'New Customer',
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(TmSpace.md),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Full Name *',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: TmSpace.sm),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Phone (optional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: TmSpace.sm),
+            TextField(
+              controller: notesCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Notes (optional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: TmSpace.md),
+            TmButton(
+              label: 'Save Customer',
+              fullWidth: true,
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+                Navigator.of(ctx).pop(true);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true || !mounted) return;
+    final created = await ref
+        .read(tailorRepositoryProvider)
+        .createCustomer(
+          name: nameCtrl.text,
+          phone: phoneCtrl.text,
+          notes: notesCtrl.text,
+        );
+    if (mounted) context.push('/customers/${created.id}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = context.tmColors;
+    final customersAsync = ref.watch(customersStreamProvider(_query));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.navCustomers)),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addCustomer,
+        backgroundColor: c.primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_outlined),
+        label: const Text('Add'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(TmSpace.md),
+        child: Column(
+          children: [
+            TextField(
+              onChanged: (v) => setState(() => _query = v),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search customers...',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: TmSpace.md),
+            Expanded(
+              child: customersAsync.when(
+                data: (customers) {
+                  if (customers.isEmpty) {
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.people_outline,
+                              size: 48,
+                              color: c.inkMuted,
+                            ),
+                            const SizedBox(height: TmSpace.sm),
+                            Text(
+                              l10n.customersEmptyTitle,
+                              style: context.tmText.titleLarge,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.customersEmptyBody,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: c.inkSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  return ListView.separated(
+                    itemCount: customers.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: TmSpace.xs),
+                    itemBuilder: (_, i) {
+                      final cust = customers[i];
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: c.selectedTint,
+                            child: Text(
+                              cust.name.isEmpty
+                                  ? '?'
+                                  : cust.name[0].toUpperCase(),
+                              style: TextStyle(
+                                color: c.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          title: Text(cust.name),
+                          subtitle: Text(
+                            [
+                              cust.customerCode,
+                              if (cust.phone != null) cust.phone!,
+                            ].join(' · '),
+                          ),
+                          trailing: const Icon(
+                            Icons.arrow_forward_ios,
+                            size: 14,
+                          ),
+                          onTap: () => context.push('/customers/${cust.id}'),
+                        ),
+                      );
+                    },
+                  );
+                },
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text('Error: $e')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

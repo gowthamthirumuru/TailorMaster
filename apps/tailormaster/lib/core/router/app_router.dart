@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/customers/customers_placeholder_screen.dart';
-import '../../features/drafts/drafts_placeholder_screen.dart';
+import '../../features/customers/customer_detail_screen.dart';
+import '../../features/customers/customers_list_screen.dart';
+import '../../features/drafts/drafts_library_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/settings/settings_screen.dart';
-import '../../features/studio/studio_placeholder_screen.dart';
+import '../../features/studio/step3_customer_link/customer_link_screen.dart';
+import '../../features/studio/step4_measurements/measurements_screen.dart';
+import '../../features/studio/step5_pattern_canvas/pattern_summary_screen.dart';
 import '../state/app_settings_provider.dart';
 import 'app_shell.dart';
 
@@ -34,6 +37,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
       ),
+      GoRoute(
+        path: '/studio/customer',
+        builder: (context, state) => const CustomerLinkScreen(),
+      ),
+      GoRoute(
+        path: '/studio/measurements',
+        builder: (context, state) => const MeasurementsScreen(),
+      ),
+      GoRoute(
+        path: '/studio/canvas',
+        builder: (context, state) => const PatternSummaryScreen(),
+      ),
+      GoRoute(
+        path: '/customers/:id',
+        builder: (context, state) =>
+            CustomerDetailScreen(customerId: state.pathParameters['id']!),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(navigationShell: shell),
         branches: [
@@ -49,7 +69,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/studio',
-                builder: (context, state) => const StudioPlaceholderScreen(),
+                builder: (context, state) => const MeasurementsScreen(),
               ),
             ],
           ),
@@ -57,7 +77,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/drafts',
-                builder: (context, state) => const DraftsPlaceholderScreen(),
+                builder: (context, state) => const DraftsLibraryScreen(),
               ),
             ],
           ),
@@ -65,7 +85,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/customers',
-                builder: (context, state) => const CustomersPlaceholderScreen(),
+                builder: (context, state) => const CustomersListScreen(),
               ),
             ],
           ),
