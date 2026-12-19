@@ -18,8 +18,12 @@ void main() {
         FabricRollWidth.a0,
       ]) {
         final layout = nestPatternForRoll(doc, rollWidthMm: roll.widthMm);
-        expect(layout.placed, hasLength(doc.pieces.length));
-        expect(layout.estimatedMainMeters, inInclusiveRange(0.5, 3.0));
+        final expectedCopies = doc.pieces.fold<int>(
+          0,
+          (sum, p) => sum + (p.isCutOnFold ? 1 : p.cutQuantity),
+        );
+        expect(layout.placed, hasLength(expectedCopies));
+        expect(layout.estimatedMainMeters, inInclusiveRange(0.7, 3.0));
         expect(layout.efficiencyPercent, greaterThan(0));
         for (final p in layout.placed) {
           expect(p.positionMm.x, greaterThanOrEqualTo(0));

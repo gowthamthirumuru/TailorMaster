@@ -7,6 +7,7 @@ import '../../core/state/app_settings_provider.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
 import '../studio/state/studio_session_provider.dart';
+import 'output_draft_gate.dart';
 
 /// Hub presenting all 5 cutting/marking outputs in sequential rollout order.
 /// Output #1 (Interactive Step-by-Step Marking Guide) is live in Phase 7.
@@ -17,172 +18,177 @@ class OutputHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(studioSessionProvider);
-    final doc = ref.watch(computedPatternProvider);
     final unit = ref.watch(appSettingsProvider).displayUnit;
     final c = context.tmColors;
 
-    final allSteps = generateMarkingSteps(doc, unit: unit);
-    final doneCount = allSteps
-        .where(
-          (s) => session.completedMarkingSteps.contains(
-            '${s.pieceId}:${s.stepNumber}',
-          ),
-        )
-        .length;
+    return OutputDraftGate(
+      draftId: draftId,
+      screenTitle: 'Output & Cutting Hub',
+      builder: (context, doc, _) {
+        final session = ref.watch(studioSessionProvider);
+        final allSteps = generateMarkingSteps(doc, unit: unit);
+        final doneCount = allSteps
+            .where(
+              (s) => session.completedMarkingSteps.contains(
+                '${s.pieceId}:${s.stepNumber}',
+              ),
+            )
+            .length;
 
-    final armholeMm = doc.computedMetricsMm['totalArmholeArc'] ?? 0;
-    final capMm = doc.computedMetricsMm['sleeveCapArc'] ?? 0;
-    final easeMm = doc.computedMetricsMm['sleeveCapEase'] ?? 0;
+        final armholeMm = doc.computedMetricsMm['totalArmholeArc'] ?? 0;
+        final capMm = doc.computedMetricsMm['sleeveCapArc'] ?? 0;
+        final easeMm = doc.computedMetricsMm['sleeveCapEase'] ?? 0;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Output & Cutting Hub'),
-        actions: [
-          if (session.isDirty)
-            IconButton(
-              tooltip: 'Save Draft',
-              onPressed: () async {
-                await ref.read(studioSessionProvider.notifier).saveDraft();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Pattern draft saved offline.'),
-                    ),
-                  );
-                }
-              },
-              icon: const Icon(Icons.save_outlined),
-            ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: const EdgeInsets.all(TmSpace.md),
-            children: [
-              // Draft header card
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(TmSpace.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        session.title,
-                        style: context.tmText.titleLarge?.copyWith(
-                          color: c.inkPrimary,
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Output & Cutting Hub'),
+            actions: [
+              if (session.isDirty)
+                IconButton(
+                  tooltip: 'Save Draft',
+                  onPressed: () async {
+                    await ref.read(studioSessionProvider.notifier).saveDraft();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Pattern draft saved offline.'),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${doc.pieces.length} pattern pieces · '
-                        '${session.hasPatti ? "With Patti" : "Without Patti"} · '
-                        '${session.opening.label}',
-                        style: context.tmText.bodyMedium?.copyWith(
-                          color: c.inkSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: TmSpace.sm),
-                      TmFitBadge(
-                        status: doc.hasErrors
-                            ? TmFitStatus.mismatch
-                            : (doc.hasWarnings
-                                  ? TmFitStatus.warning
-                                  : TmFitStatus.optimal),
-                        label:
-                            'Armhole ${formatMeasurement(armholeMm, unit, fractionDigits: 1)} ↔ '
-                            'Cap ${formatMeasurement(capMm, unit, fractionDigits: 1)} '
-                            '(+${formatMeasurement(easeMm, unit, fractionDigits: 2)})',
-                      ),
-                    ],
-                  ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.save_outlined),
                 ),
-              ),
-              const SizedBox(height: TmSpace.md),
-              Text(
-                'Choose Output Method',
-                style: context.tmText.titleMedium?.copyWith(
-                  color: c.inkPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: TmSpace.xs),
-              _OutputOptionCard(
-                number: '01',
-                title: 'Step-by-Step Marking Guide',
-                subtitle: doneCount > 0
-                    ? 'Zero-hardware chalk transfer · $doneCount / ${allSteps.length} steps done'
-                    : 'Transfer directly onto cloth or paper with tape & chalk — no printer needed.',
-                icon: Icons.edit_note_rounded,
-                badgeLabel: 'READY',
-                isLive: true,
-                onTap: () => context.push('/outputs/$draftId/guide'),
-              ),
-              const SizedBox(height: TmSpace.xs),
-              _OutputOptionCard(
-                number: '02',
-                title: 'Tiled A4 / A3 PDF (100% Scale)',
-                subtitle:
-                    'Printable sheets with tape-registration marks & 2" × 2" ruler check.',
-                icon: Icons.picture_as_pdf_outlined,
-                badgeLabel: 'READY',
-                isLive: true,
-                onTap: () => context.push('/outputs/$draftId/pdf'),
-              ),
-              const SizedBox(height: TmSpace.xs),
-              _OutputOptionCard(
-                number: '03',
-                title: 'A0 / 24" Roll Wide-Format PDF',
-                subtitle:
-                    'Nested single-sheet copy-shop layout with fabric meterage estimate.',
-                icon: Icons.view_quilt_outlined,
-                badgeLabel: 'READY',
-                isLive: true,
-                onTap: () => context.push('/outputs/$draftId/roll'),
-              ),
-              const SizedBox(height: TmSpace.xs),
-              _OutputOptionCard(
-                number: '04',
-                title: 'Projector Cutting Mode',
-                subtitle:
-                    '4-corner keystone calibration, wake-lock & dark/light/neon palettes.',
-                icon: Icons.videocam_outlined,
-                badgeLabel: 'READY',
-                isLive: true,
-                onTap: () => context.push('/outputs/$draftId/projector'),
-              ),
-              const SizedBox(height: TmSpace.xs),
-              _OutputOptionCard(
-                number: '05',
-                title: 'Plotter & Laser Exports (.plt, .dxf, .svg)',
-                subtitle:
-                    'ASTM D6673 layered CAD files ready for industrial cutters.',
-                icon: Icons.precision_manufacturing_outlined,
-                badgeLabel: 'READY',
-                isLive: true,
-                onTap: () => context.push('/outputs/$draftId/vector'),
-              ),
-              const SizedBox(height: TmSpace.lg),
-              TmButton(
-                label: 'Open Step-by-Step Marking Guide',
-                icon: Icons.play_arrow_rounded,
-                fullWidth: true,
-                onPressed: () => context.push('/outputs/$draftId/guide'),
-              ),
-              const SizedBox(height: TmSpace.xs),
-              TmButton(
-                label: 'Back to Pattern Canvas',
-                variant: TmButtonVariant.secondary,
-                icon: Icons.architecture_outlined,
-                fullWidth: true,
-                onPressed: () => context.pop(),
-              ),
             ],
           ),
-        ),
-      ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                padding: const EdgeInsets.all(TmSpace.md),
+                children: [
+                  // Draft header card
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(TmSpace.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            session.title,
+                            style: context.tmText.titleLarge?.copyWith(
+                              color: c.inkPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${doc.pieces.length} pattern pieces · '
+                            '${session.hasPatti ? "With Patti" : "Without Patti"} · '
+                            '${session.opening.label}',
+                            style: context.tmText.bodyMedium?.copyWith(
+                              color: c.inkSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: TmSpace.sm),
+                          TmFitBadge(
+                            status: doc.hasErrors
+                                ? TmFitStatus.mismatch
+                                : (doc.hasWarnings
+                                      ? TmFitStatus.warning
+                                      : TmFitStatus.optimal),
+                            label:
+                                'Armhole ${formatMeasurement(armholeMm, unit, fractionDigits: 1)} ↔ '
+                                'Cap ${formatMeasurement(capMm, unit, fractionDigits: 1)} '
+                                '(+${formatMeasurement(easeMm, unit, fractionDigits: 2)})',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: TmSpace.md),
+                  Text(
+                    'Choose Output Method',
+                    style: context.tmText.titleMedium?.copyWith(
+                      color: c.inkPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: TmSpace.xs),
+                  _OutputOptionCard(
+                    number: '01',
+                    title: 'Step-by-Step Marking Guide',
+                    subtitle: doneCount > 0
+                        ? 'Zero-hardware chalk transfer · $doneCount / ${allSteps.length} steps done'
+                        : 'Transfer directly onto cloth or paper with tape & chalk — no printer needed.',
+                    icon: Icons.edit_note_rounded,
+                    badgeLabel: 'READY',
+                    isLive: true,
+                    onTap: () => context.push('/outputs/$draftId/guide'),
+                  ),
+                  const SizedBox(height: TmSpace.xs),
+                  _OutputOptionCard(
+                    number: '02',
+                    title: 'Tiled A4 / A3 PDF (100% Scale)',
+                    subtitle:
+                        'Printable sheets with tape-registration marks & 2" × 2" ruler check.',
+                    icon: Icons.picture_as_pdf_outlined,
+                    badgeLabel: 'READY',
+                    isLive: true,
+                    onTap: () => context.push('/outputs/$draftId/pdf'),
+                  ),
+                  const SizedBox(height: TmSpace.xs),
+                  _OutputOptionCard(
+                    number: '03',
+                    title: 'A0 / 24" Roll Wide-Format PDF',
+                    subtitle:
+                        'Nested single-sheet copy-shop layout with fabric meterage estimate.',
+                    icon: Icons.view_quilt_outlined,
+                    badgeLabel: 'READY',
+                    isLive: true,
+                    onTap: () => context.push('/outputs/$draftId/roll'),
+                  ),
+                  const SizedBox(height: TmSpace.xs),
+                  _OutputOptionCard(
+                    number: '04',
+                    title: 'Projector Cutting Mode',
+                    subtitle:
+                        '4-corner keystone calibration, wake-lock & dark/light/neon palettes.',
+                    icon: Icons.videocam_outlined,
+                    badgeLabel: 'READY',
+                    isLive: true,
+                    onTap: () => context.push('/outputs/$draftId/projector'),
+                  ),
+                  const SizedBox(height: TmSpace.xs),
+                  _OutputOptionCard(
+                    number: '05',
+                    title: 'Plotter & Laser Exports (.plt, .dxf, .svg)',
+                    subtitle:
+                        'ASTM D6673 layered CAD files ready for industrial cutters.',
+                    icon: Icons.precision_manufacturing_outlined,
+                    badgeLabel: 'READY',
+                    isLive: true,
+                    onTap: () => context.push('/outputs/$draftId/vector'),
+                  ),
+                  const SizedBox(height: TmSpace.lg),
+                  TmButton(
+                    label: 'Open Step-by-Step Marking Guide',
+                    icon: Icons.play_arrow_rounded,
+                    fullWidth: true,
+                    onPressed: () => context.push('/outputs/$draftId/guide'),
+                  ),
+                  const SizedBox(height: TmSpace.xs),
+                  TmButton(
+                    label: 'Back to Pattern Canvas',
+                    variant: TmButtonVariant.secondary,
+                    icon: Icons.architecture_outlined,
+                    fullWidth: true,
+                    onPressed: () => context.pop(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

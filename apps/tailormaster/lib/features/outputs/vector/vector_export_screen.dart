@@ -9,7 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/database_providers.dart';
-import '../../studio/state/studio_session_provider.dart';
+import '../output_draft_gate.dart';
 
 enum _VectorFormat { svg, dxf, plt }
 
@@ -88,173 +88,188 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final doc = ref.watch(computedPatternProvider);
-    final res = _generate(doc);
     final c = context.tmColors;
-    final sizeKb = (utf8.encode(res.content).length / 1024.0).toStringAsFixed(
-      1,
-    );
-    final cutLenM = (res.totalCutLengthMm / 1000.0).toStringAsFixed(2);
-    final previewText = res.content.length > 480
-        ? '${res.content.substring(0, 480)}\n...'
-        : res.content;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Plotter & Laser Exports')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: const EdgeInsets.all(TmSpace.md),
-            children: [
-              const TmBanner(
-                tone: TmBannerTone.info,
-                title: 'True 1:1 Millimeter Output',
-                message:
-                    'DXF declares official ASTM D6673 layers (1 Cut, 4 Notch, 7 Grain, 8 Internal, 11 Cutout, 13 Drill, 14 Stitch). HPGL uses 40 units/mm.',
-              ),
-              const SizedBox(height: TmSpace.sm),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(TmSpace.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Format',
-                        style: context.tmText.labelLarge?.copyWith(
-                          color: c.inkPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: TmSpace.xs),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<_VectorFormat>(
-                          segments: const [
-                            ButtonSegment(
-                              value: _VectorFormat.dxf,
-                              label: Text('.dxf'),
-                            ),
-                            ButtonSegment(
-                              value: _VectorFormat.svg,
-                              label: Text('.svg'),
-                            ),
-                            ButtonSegment(
-                              value: _VectorFormat.plt,
-                              label: Text('.plt'),
-                            ),
-                          ],
-                          selected: {_format},
-                          onSelectionChanged: (s) =>
-                              setState(() => _format = s.first),
-                        ),
-                      ),
-                      const SizedBox(height: TmSpace.sm),
-                      Text(
-                        'Curve Flattening Tolerance',
-                        style: context.tmText.labelLarge?.copyWith(
-                          color: c.inkPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: TmSpace.xs),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<double>(
-                          segments: const [
-                            ButtonSegment(value: 0.05, label: Text('0.05 mm')),
-                            ButtonSegment(value: 0.1, label: Text('0.1 mm')),
-                            ButtonSegment(value: 0.25, label: Text('0.25 mm')),
-                          ],
-                          selected: {_toleranceMm},
-                          onSelectionChanged: (s) =>
-                              setState(() => _toleranceMm = s.first),
-                        ),
-                      ),
-                      const Divider(height: TmSpace.lg),
-                      Wrap(
-                        spacing: TmSpace.xs,
-                        runSpacing: TmSpace.xs,
+    return OutputDraftGate(
+      draftId: widget.draftId,
+      screenTitle: 'Plotter & Laser Exports',
+      builder: (context, doc, _) {
+        final res = _generate(doc);
+        final sizeKb = (utf8.encode(res.content).length / 1024.0)
+            .toStringAsFixed(1);
+        final cutLenM = (res.totalCutLengthMm / 1000.0).toStringAsFixed(2);
+        final previewText = res.content.length > 480
+            ? '${res.content.substring(0, 480)}\n...'
+            : res.content;
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Plotter & Laser Exports')),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                padding: const EdgeInsets.all(TmSpace.md),
+                children: [
+                  const TmBanner(
+                    tone: TmBannerTone.info,
+                    title: 'True 1:1 Millimeter Output',
+                    message:
+                        'DXF declares official ASTM D6673 layers (1 Cut, 4 Notch, 7 Grain, 8 Internal, 11 Cutout, 13 Drill, 14 Stitch). HPGL uses 40 units/mm.',
+                  ),
+                  const SizedBox(height: TmSpace.sm),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(TmSpace.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          FilterChip(
-                            label: const Text('Cut (1)'),
-                            selected: _includeCut,
-                            onSelected: (v) => setState(() => _includeCut = v),
+                          Text(
+                            'Format',
+                            style: context.tmText.labelLarge?.copyWith(
+                              color: c.inkPrimary,
+                            ),
                           ),
-                          FilterChip(
-                            label: const Text('Stitch (14)'),
-                            selected: _includeStitch,
-                            onSelected: (v) =>
-                                setState(() => _includeStitch = v),
+                          const SizedBox(height: TmSpace.xs),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<_VectorFormat>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: _VectorFormat.dxf,
+                                  label: Text('.dxf'),
+                                ),
+                                ButtonSegment(
+                                  value: _VectorFormat.svg,
+                                  label: Text('.svg'),
+                                ),
+                                ButtonSegment(
+                                  value: _VectorFormat.plt,
+                                  label: Text('.plt'),
+                                ),
+                              ],
+                              selected: {_format},
+                              onSelectionChanged: (s) =>
+                                  setState(() => _format = s.first),
+                            ),
                           ),
-                          FilterChip(
-                            label: const Text('Darts (8/13)'),
-                            selected: _includeDarts,
-                            onSelected: (v) =>
-                                setState(() => _includeDarts = v),
+                          const SizedBox(height: TmSpace.sm),
+                          Text(
+                            'Curve Flattening Tolerance',
+                            style: context.tmText.labelLarge?.copyWith(
+                              color: c.inkPrimary,
+                            ),
                           ),
-                          FilterChip(
-                            label: const Text('Notches (4)'),
-                            selected: _includeNotches,
-                            onSelected: (v) =>
-                                setState(() => _includeNotches = v),
+                          const SizedBox(height: TmSpace.xs),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<double>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: 0.05,
+                                  label: Text('0.05 mm'),
+                                ),
+                                ButtonSegment(
+                                  value: 0.1,
+                                  label: Text('0.1 mm'),
+                                ),
+                                ButtonSegment(
+                                  value: 0.25,
+                                  label: Text('0.25 mm'),
+                                ),
+                              ],
+                              selected: {_toleranceMm},
+                              onSelectionChanged: (s) =>
+                                  setState(() => _toleranceMm = s.first),
+                            ),
                           ),
-                          FilterChip(
-                            label: const Text('Grain (7)'),
-                            selected: _includeGrain,
-                            onSelected: (v) =>
-                                setState(() => _includeGrain = v),
+                          const Divider(height: TmSpace.lg),
+                          Wrap(
+                            spacing: TmSpace.xs,
+                            runSpacing: TmSpace.xs,
+                            children: [
+                              FilterChip(
+                                label: const Text('Cut (1)'),
+                                selected: _includeCut,
+                                onSelected: (v) =>
+                                    setState(() => _includeCut = v),
+                              ),
+                              FilterChip(
+                                label: const Text('Stitch (14)'),
+                                selected: _includeStitch,
+                                onSelected: (v) =>
+                                    setState(() => _includeStitch = v),
+                              ),
+                              FilterChip(
+                                label: const Text('Darts (8/13)'),
+                                selected: _includeDarts,
+                                onSelected: (v) =>
+                                    setState(() => _includeDarts = v),
+                              ),
+                              FilterChip(
+                                label: const Text('Notches (4)'),
+                                selected: _includeNotches,
+                                onSelected: (v) =>
+                                    setState(() => _includeNotches = v),
+                              ),
+                              FilterChip(
+                                label: const Text('Grain (7)'),
+                                selected: _includeGrain,
+                                onSelected: (v) =>
+                                    setState(() => _includeGrain = v),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: TmSpace.sm),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(TmSpace.md),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _Stat(label: 'Cut Length', value: '$cutLenM m'),
-                      _Stat(label: 'Entities', value: '${res.entityCount}'),
-                      _Stat(label: 'File Size', value: '$sizeKb KB'),
-                    ],
+                  const SizedBox(height: TmSpace.sm),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(TmSpace.md),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _Stat(label: 'Cut Length', value: '$cutLenM m'),
+                          _Stat(label: 'Entities', value: '${res.entityCount}'),
+                          _Stat(label: 'File Size', value: '$sizeKb KB'),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: TmSpace.sm),
-              Container(
-                padding: const EdgeInsets.all(TmSpace.sm),
-                decoration: BoxDecoration(
-                  color: c.surfaceMuted,
-                  borderRadius: TmRadius.inputAll,
-                  border: Border.all(color: c.borderSubtle),
-                ),
-                child: Text(
-                  previewText,
-                  maxLines: 8,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
-                    fontSize: 11,
-                    color: c.inkSecondary,
+                  const SizedBox(height: TmSpace.sm),
+                  Container(
+                    padding: const EdgeInsets.all(TmSpace.sm),
+                    decoration: BoxDecoration(
+                      color: c.surfaceMuted,
+                      borderRadius: TmRadius.inputAll,
+                      border: Border.all(color: c.borderSubtle),
+                    ),
+                    child: Text(
+                      previewText,
+                      maxLines: 8,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 11,
+                        color: c.inkSecondary,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: TmSpace.md),
+                  TmButton(
+                    label: 'Export & Share .${res.extension.toUpperCase()}',
+                    icon: Icons.share_outlined,
+                    isLoading: _busy,
+                    fullWidth: true,
+                    onPressed: _busy ? null : () => _share(doc, res),
+                  ),
+                ],
               ),
-              const SizedBox(height: TmSpace.md),
-              TmButton(
-                label: 'Export & Share .${res.extension.toUpperCase()}',
-                icon: Icons.share_outlined,
-                isLoading: _busy,
-                fullWidth: true,
-                onPressed: _busy ? null : () => _share(doc, res),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -19,6 +19,7 @@ import 'package:tailormaster/features/outputs/roll_pdf/roll_pdf_screen.dart';
 import 'package:tailormaster/features/outputs/vector/vector_export_screen.dart';
 import 'package:tailormaster/features/settings/guides_screen.dart';
 import 'package:tailormaster/features/settings/settings_screen.dart';
+import 'package:tailormaster/features/studio/state/studio_session_provider.dart';
 import 'package:tailormaster/l10n/app_localizations.dart';
 
 void main() {
@@ -199,18 +200,23 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final draftId = container.read(studioSessionProvider).draftId;
+
       final screens = <Widget>[
         const SettingsScreen(),
         const GuidesScreen(),
-        const OutputHubScreen(draftId: 'demo-draft'),
-        const RollPdfScreen(draftId: 'demo-draft'),
-        const VectorExportScreen(draftId: 'demo-draft'),
-        const ProjectorScreen(draftId: 'demo-draft'),
+        OutputHubScreen(draftId: draftId),
+        RollPdfScreen(draftId: draftId),
+        VectorExportScreen(draftId: draftId),
+        ProjectorScreen(draftId: draftId),
       ];
 
       for (final screen in screens) {
         await tester.pumpWidget(
-          ProviderScope(
+          UncontrolledProviderScope(
+            container: container,
             child: MaterialApp(
               theme: StudioThemeId.royalGold.toThemeData(),
               localizationsDelegates: AppLocalizations.localizationsDelegates,

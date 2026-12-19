@@ -9,6 +9,14 @@ import '../../math/vec2.dart';
 import '../../validation/measurement_validator.dart';
 import 'blouse_inputs.dart';
 
+/// Clamps [value] into `[min(a, b), max(a, b)]` so inverted bounds can never
+/// throw `ArgumentError` on extreme or adversarial inputs.
+double safeClamp(double value, double a, double b) {
+  final lo = math.min(a, b);
+  final hi = math.max(a, b);
+  return value.clamp(lo, hi).toDouble();
+}
+
 /// Derived geometric quantities shared across Back, Front, Cross Patti, and Sleeve
 /// (analogous to FreeSewing's `Store`).
 @immutable
@@ -156,13 +164,14 @@ BlouseDerivedMetrics computeDerivedBlouseMetrics(BlouseDraftRequest req) {
   final strapCutWidth = m.strapWidthMm + inchToMm(0.5);
   final minHalfSh = inchToMm(2.0) + strapCutWidth;
   final chestQuarter = upperChest / 4.0;
-  // Ensure shoulder stays meaningfully inside chest quarter line.
-  final effectiveHalfSh = (rawHalfSh - reduction)
-      .clamp(
-        math.min(minHalfSh, chestQuarter - inchToMm(0.75)),
-        math.min(rawHalfSh, chestQuarter - inchToMm(0.5)),
-      )
-      .toDouble();
+  // Ensure shoulder stays meaningfully inside chest quarter line (never crashes!).
+  final shoulderLo = math.min(minHalfSh, chestQuarter - inchToMm(0.75));
+  final shoulderHi = math.min(rawHalfSh, chestQuarter - inchToMm(0.5));
+  final effectiveHalfSh = safeClamp(
+    rawHalfSh - reduction,
+    shoulderLo,
+    shoulderHi,
+  );
   final neckTopX = math.max(inchToMm(1.85), effectiveHalfSh - strapCutWidth);
 
   // Solve armhole height so total net armhole arc (back + front) matches

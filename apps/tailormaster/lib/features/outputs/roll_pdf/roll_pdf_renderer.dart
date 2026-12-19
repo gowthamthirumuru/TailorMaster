@@ -72,8 +72,25 @@ Future<Uint8List> generateRollPatternPdf({
                     ..strokePath();
                 }
 
-                // Render every nested piece in exact world mm!
-                for (final piece in worldPieces) {
+                // Render every expanded cut copy in exact world mm!
+                for (final placedItem in layout.placed) {
+                  final piece = placedItem.toWorldPiece();
+                  if (placedItem.isUnfoldedOnFold) {
+                    // Reserve visible dashed silhouette for the unfolded mirror half
+                    final b = piece.boundingBox();
+                    canvas
+                      ..setStrokeColor(_gold)
+                      ..setLineWidth(0.75)
+                      ..setLineDashPattern([5, 3])
+                      ..drawRect(
+                        tx(b.maxX),
+                        ty(b.minY),
+                        b.width * _kMmToPt,
+                        b.height * _kMmToPt,
+                      )
+                      ..strokePath()
+                      ..setLineDashPattern([]);
+                  }
                   _trace(canvas, piece.cutContour, tx, ty);
                   canvas
                     ..setFillColor(_seamTint)
@@ -195,34 +212,42 @@ Future<Uint8List> generateRollPatternPdf({
               ],
             ),
           ),
-          // Piece labels
-          for (final piece in worldPieces)
+          // Piece labels (matching expanded copy names)
+          for (var i = 0; i < layout.placed.length; i++)
             pw.Positioned(
               left:
-                  (piece.labelPosition ?? piece.boundingBox().center).x *
+                  (worldPieces[i].labelPosition ??
+                              worldPieces[i].boundingBox().center)
+                          .x *
                       _kMmToPt -
-                  45,
+                  48,
               bottom:
-                  (piece.labelPosition ?? piece.boundingBox().center).y *
+                  (worldPieces[i].labelPosition ??
+                              worldPieces[i].boundingBox().center)
+                          .y *
                       _kMmToPt -
                   10,
               child: pw.SizedBox(
-                width: 90,
+                width: 96,
                 child: pw.Column(
                   children: [
                     pw.Text(
-                      piece.name.toUpperCase(),
+                      layout.placed[i].displayName.toUpperCase(),
                       textAlign: pw.TextAlign.center,
                       style: pw.TextStyle(
-                        fontSize: 9,
+                        fontSize: 8.5,
                         fontWeight: pw.FontWeight.bold,
                         color: _navy,
                       ),
                     ),
                     pw.Text(
-                      piece.cutInstruction,
+                      layout.placed[i].isUnfoldedOnFold
+                          ? 'UNFOLDED ON FOLD'
+                          : (layout.placed[i].isMirroredCopy
+                                ? 'MIRRORED COPY'
+                                : worldPieces[i].cutInstruction),
                       textAlign: pw.TextAlign.center,
-                      style: pw.TextStyle(fontSize: 7, color: _muted),
+                      style: pw.TextStyle(fontSize: 6.5, color: _muted),
                     ),
                   ],
                 ),

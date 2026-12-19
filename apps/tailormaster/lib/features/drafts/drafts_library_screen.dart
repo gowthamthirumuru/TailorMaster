@@ -57,6 +57,7 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
 
   Future<void> _deleteDraft(PatternDraft draft) async {
     final repo = ref.read(tailorRepositoryProvider);
+    final savedExports = await repo.getExportHistoryForDraft(draft.id);
     await repo.deleteDraft(draft.id);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -64,7 +65,19 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
         content: Text('Deleted "${draft.title}"'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => repo.restoreDraft(draft),
+          onPressed: () async {
+            try {
+              await repo.restoreDraft(draft, exports: savedExports);
+            } catch (_) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Could not restore draft. Please try again.'),
+                  ),
+                );
+              }
+            }
+          },
         ),
       ),
     );

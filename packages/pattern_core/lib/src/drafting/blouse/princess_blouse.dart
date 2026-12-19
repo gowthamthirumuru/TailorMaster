@@ -24,7 +24,12 @@ import 'blouse_parts.dart';
 ///
 /// Enforces exact matching princess seam arc length (`|center - side| < 1.5 mm`)
 /// and double apex alignment notches for effortless stitching!
-PatternDocument draftPrincessBlouse(BlouseDraftRequest request) {
+PatternDocument draftPrincessBlouse(
+  BlouseDraftRequest request, {
+  String pattiId = 'cross_patti',
+  String pattiName = 'Cross Patti',
+  double? overrideHookSideHeightMm,
+}) {
   final m = request.measurements;
   final c = request.customization;
   final p = request.fitPreset;
@@ -86,8 +91,9 @@ PatternDocument draftPrincessBlouse(BlouseDraftRequest request) {
   );
   final backBox = backPiece.boundingBox();
 
-  // 2) Optional Cross Patti
+  // 2) Optional Cross Patti / Yoke Belt
   PatternPiece? pattiPiece;
+  double pattiAvgNet = 0.0;
   if (request.hasPatti) {
     final pattiResult = buildSharedCrossPattiPiece(
       request: request,
@@ -95,12 +101,18 @@ PatternDocument draftPrincessBlouse(BlouseDraftRequest request) {
       sideSeam: frontSideSeam,
       placket: frontPlacket,
       origin: Vec2(backBox.maxX + gapMm, inchToMm(1.5)),
+      id: pattiId,
+      name: pattiName,
+      overrideHookSideHeightMm: overrideHookSideHeightMm,
     );
     pattiPiece = pattiResult.piece;
+    pattiAvgNet = computePattiNetSideHeightMm(
+      customization: c,
+      overrideHookSideHeightMm: overrideHookSideHeightMm,
+    );
   }
 
   // 3) Split Front -> Center Panel + Side Panel
-  final pattiAvgNet = request.hasPatti ? inchToMm(2.75) : 0.0;
   final frontTotalH = request.hasPatti
       ? math.max(
           m.lengthMm -

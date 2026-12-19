@@ -10,6 +10,7 @@ import 'package:tailormaster/features/outputs/projector/projector_screen.dart';
 import 'package:tailormaster/features/outputs/roll_pdf/roll_pdf_renderer.dart';
 import 'package:tailormaster/features/outputs/roll_pdf/roll_pdf_screen.dart';
 import 'package:tailormaster/features/outputs/vector/vector_export_screen.dart';
+import 'package:tailormaster/features/studio/state/studio_session_provider.dart';
 
 void main() {
   setUp(() {
@@ -52,11 +53,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final draftId = container.read(studioSessionProvider).draftId;
+
     await tester.pumpWidget(
-      ProviderScope(
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           theme: StudioThemeId.royalGold.toThemeData(),
-          home: const RollPdfScreen(draftId: 'demo-draft'),
+          home: RollPdfScreen(draftId: draftId),
         ),
       ),
     );
@@ -79,11 +85,16 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final draftId = container.read(studioSessionProvider).draftId;
+
       await tester.pumpWidget(
-        ProviderScope(
+        UncontrolledProviderScope(
+          container: container,
           child: MaterialApp(
             theme: StudioThemeId.royalGold.toThemeData(),
-            home: const ProjectorScreen(draftId: 'demo-draft'),
+            home: ProjectorScreen(draftId: draftId),
           ),
         ),
       );
@@ -114,11 +125,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final draftId = container.read(studioSessionProvider).draftId;
+
     await tester.pumpWidget(
-      ProviderScope(
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           theme: StudioThemeId.royalGold.toThemeData(),
-          home: const VectorExportScreen(draftId: 'demo-draft'),
+          home: VectorExportScreen(draftId: draftId),
         ),
       ),
     );

@@ -11,7 +11,7 @@ import '../../../core/state/app_settings_provider.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/database_providers.dart';
-import '../../studio/state/studio_session_provider.dart';
+import '../output_draft_gate.dart';
 import 'roll_pdf_renderer.dart';
 
 /// Output #3 — Continuous nested Roll PDF (`A0` / `24"` / `36"` / `44"` / `60"`)
@@ -104,187 +104,205 @@ class _RollPdfScreenState extends ConsumerState<RollPdfScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final doc = ref.watch(computedPatternProvider);
-    final layout = nestPatternForRoll(
-      doc,
-      rollWidthMm: _roll.widthMm,
-      allowRotateStraight: _allowRotate,
-    );
     final c = context.tmColors;
     final split = context.sizeClass.usesSplitPane;
 
-    final previewCard = Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: TmSpace.sm,
-              vertical: TmSpace.xs,
-            ),
-            color: c.surfaceMuted,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: TmSpace.xs,
-              runSpacing: 2,
-              children: [
-                Text(
-                  _roll.label,
-                  style: context.tmText.labelMedium?.copyWith(
-                    color: c.inkPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '${layout.efficiencyPercent.toStringAsFixed(1)}% fill',
-                  style: context.tmText.labelSmall?.copyWith(
-                    fontFamily: 'JetBrainsMono',
-                    color: c.accentText,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: c.canvas,
-              padding: const EdgeInsets.all(TmSpace.md),
-              child: CustomPaint(
-                painter: _NestedRollPainter(
-                  layout: layout,
-                  navy: c.primary,
-                  gold: c.accent,
-                  border: c.borderSubtle,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return OutputDraftGate(
+      draftId: widget.draftId,
+      screenTitle: 'Roll PDF & Yardage',
+      builder: (context, doc, _) {
+        final layout = nestPatternForRoll(
+          doc,
+          rollWidthMm: _roll.widthMm,
+          allowRotateStraight: _allowRotate,
+        );
 
-    final controls = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
+        final previewCard = Card(
           margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(TmSpace.md),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _MetricTile(
-                    label: 'Est. Main Cloth',
-                    value: '${layout.estimatedMainMeters.toStringAsFixed(2)} m',
-                  ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TmSpace.sm,
+                  vertical: TmSpace.xs,
                 ),
-                Expanded(
-                  child: _MetricTile(
-                    label: 'Est. Lining',
-                    value:
-                        '${layout.estimatedLiningMeters.toStringAsFixed(2)} m',
-                  ),
-                ),
-                Expanded(
-                  child: _MetricTile(
-                    label: 'Used Length',
-                    value:
-                        '${(layout.usedLengthMm / 25.4).toStringAsFixed(1)} in',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: TmSpace.sm),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(TmSpace.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Roll / Fabric Width',
-                  style: context.tmText.labelLarge?.copyWith(
-                    color: c.inkPrimary,
-                  ),
-                ),
-                const SizedBox(height: TmSpace.xs),
-                Wrap(
+                color: c.surfaceMuted,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: TmSpace.xs,
-                  runSpacing: TmSpace.xs,
+                  runSpacing: 2,
                   children: [
-                    for (final r in FabricRollWidth.values)
-                      ChoiceChip(
-                        label: Text(r.label),
-                        selected: _roll == r,
-                        onSelected: (_) => setState(() => _roll = r),
+                    Text(
+                      _roll.label,
+                      style: context.tmText.labelMedium?.copyWith(
+                        color: c.inkPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
+                    Text(
+                      '${layout.efficiencyPercent.toStringAsFixed(1)}% fill',
+                      style: context.tmText.labelSmall?.copyWith(
+                        fontFamily: 'JetBrainsMono',
+                        color: c.accentText,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
-                const Divider(height: TmSpace.lg),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Allow 90° rotate (straight grain)'),
-                  subtitle: const Text(
-                    '45° bias pieces stay locked on diagonal grain',
-                  ),
-                  value: _allowRotate,
-                  onChanged: (v) => setState(() => _allowRotate = v),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: TmSpace.md),
-        TmButton(
-          label: 'Print Roll PDF',
-          icon: Icons.print_outlined,
-          isLoading: _busy,
-          fullWidth: true,
-          onPressed: _busy ? null : () => _print(doc, layout),
-        ),
-        const SizedBox(height: TmSpace.xs),
-        TmButton(
-          label: 'Share for Copy Shop',
-          icon: Icons.share_outlined,
-          variant: TmButtonVariant.secondary,
-          fullWidth: true,
-          onPressed: _busy ? null : () => _share(doc, layout),
-        ),
-      ],
-    );
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Roll PDF & Yardage')),
-      body: split
-          ? Padding(
-              padding: const EdgeInsets.all(TmSpace.md),
-              child: Row(
-                children: [
-                  Expanded(flex: 6, child: previewCard),
-                  const SizedBox(width: TmSpace.md),
-                  Expanded(
-                    flex: 5,
-                    child: SingleChildScrollView(child: controls),
-                  ),
-                ],
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(TmSpace.md),
-              children: [
-                SizedBox(height: 250, child: previewCard),
-                const SizedBox(height: TmSpace.md),
-                controls,
-              ],
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  color: c.canvas,
+                  padding: const EdgeInsets.all(TmSpace.md),
+                  child: CustomPaint(
+                    painter: _NestedRollPainter(
+                      layout: layout,
+                      navy: c.primary,
+                      gold: c.accent,
+                      border: c.borderSubtle,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        final controls = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (layout.hasOverflow) ...[
+              TmBanner(
+                tone: TmBannerTone.error,
+                title: 'Roll width exceeded',
+                message:
+                    'Piece(s) ${layout.overflowingPieceIds.join(", ")} exceed '
+                    '${_roll.label}. Pick a wider roll (e.g. 36", 44", or 60") or '
+                    'enable 90° rotate for straight-grain pieces.',
+              ),
+              const SizedBox(height: TmSpace.sm),
+            ],
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(TmSpace.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _MetricTile(
+                        label: 'Est. Main Cloth',
+                        value:
+                            '${layout.estimatedMainMeters.toStringAsFixed(2)} m',
+                      ),
+                    ),
+                    Expanded(
+                      child: _MetricTile(
+                        label: 'Est. Lining',
+                        value:
+                            '${layout.estimatedLiningMeters.toStringAsFixed(2)} m',
+                      ),
+                    ),
+                    Expanded(
+                      child: _MetricTile(
+                        label: 'Used Length',
+                        value:
+                            '${(layout.usedLengthMm / 25.4).toStringAsFixed(1)} in',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
+            const SizedBox(height: TmSpace.sm),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(TmSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Roll / Fabric Width',
+                      style: context.tmText.labelLarge?.copyWith(
+                        color: c.inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: TmSpace.xs),
+                    Wrap(
+                      spacing: TmSpace.xs,
+                      runSpacing: TmSpace.xs,
+                      children: [
+                        for (final r in FabricRollWidth.values)
+                          ChoiceChip(
+                            label: Text(r.label),
+                            selected: _roll == r,
+                            onSelected: (_) => setState(() => _roll = r),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: TmSpace.lg),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Allow 90° rotate (straight grain)'),
+                      subtitle: const Text(
+                        '45° bias pieces stay locked on diagonal grain',
+                      ),
+                      value: _allowRotate,
+                      onChanged: (v) => setState(() => _allowRotate = v),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: TmSpace.md),
+            TmButton(
+              label: 'Print Roll PDF',
+              icon: Icons.print_outlined,
+              isLoading: _busy,
+              fullWidth: true,
+              onPressed: _busy ? null : () => _print(doc, layout),
+            ),
+            const SizedBox(height: TmSpace.xs),
+            TmButton(
+              label: 'Share for Copy Shop',
+              icon: Icons.share_outlined,
+              variant: TmButtonVariant.secondary,
+              fullWidth: true,
+              onPressed: _busy ? null : () => _share(doc, layout),
+            ),
+          ],
+        );
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Roll PDF & Yardage')),
+          body: split
+              ? Padding(
+                  padding: const EdgeInsets.all(TmSpace.md),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 6, child: previewCard),
+                      const SizedBox(width: TmSpace.md),
+                      Expanded(
+                        flex: 5,
+                        child: SingleChildScrollView(child: controls),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(TmSpace.md),
+                  children: [
+                    SizedBox(height: 250, child: previewCard),
+                    const SizedBox(height: TmSpace.md),
+                    controls,
+                  ],
+                ),
+        );
+      },
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tailormaster/core/theme/studio_themes.dart';
 import 'package:tailormaster/features/outputs/marking_guide/marking_guide_screen.dart';
 import 'package:tailormaster/features/outputs/output_hub_screen.dart';
+import 'package:tailormaster/features/studio/state/studio_session_provider.dart';
 
 void main() {
   setUp(() {
@@ -18,11 +19,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final draftId = container.read(studioSessionProvider).draftId;
+
     await tester.pumpWidget(
-      ProviderScope(
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           theme: StudioThemeId.royalGold.toThemeData(),
-          home: const OutputHubScreen(draftId: 'demo-draft'),
+          home: OutputHubScreen(draftId: draftId),
         ),
       ),
     );
@@ -53,11 +59,16 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final draftId = container.read(studioSessionProvider).draftId;
+
       await tester.pumpWidget(
-        ProviderScope(
+        UncontrolledProviderScope(
+          container: container,
           child: MaterialApp(
             theme: StudioThemeId.royalGold.toThemeData(),
-            home: const MarkingGuideScreen(draftId: 'demo-draft'),
+            home: MarkingGuideScreen(draftId: draftId),
           ),
         ),
       );
@@ -109,11 +120,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final draftId = container.read(studioSessionProvider).draftId;
+
     await tester.pumpWidget(
-      ProviderScope(
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           theme: StudioThemeId.royalGold.toThemeData(),
-          home: const MarkingGuideScreen(draftId: 'demo-draft'),
+          home: MarkingGuideScreen(draftId: draftId),
         ),
       ),
     );
@@ -131,11 +147,16 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final draftId = container.read(studioSessionProvider).draftId;
+
       await tester.pumpWidget(
-        ProviderScope(
+        UncontrolledProviderScope(
+          container: container,
           child: MaterialApp(
             theme: StudioThemeId.royalGold.toThemeData(),
-            home: const MarkingGuideScreen(draftId: 'demo-draft'),
+            home: MarkingGuideScreen(draftId: draftId),
           ),
         ),
       );

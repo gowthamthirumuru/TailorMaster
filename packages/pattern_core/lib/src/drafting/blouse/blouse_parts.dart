@@ -189,13 +189,19 @@ PatternPiece buildSharedBackPiece({
   final c = request.customization;
   final pattiLen =
       metrics.effectiveWaistMm / 4.0 + sideSeam + placket + inchToMm(0.5);
-  final hookSideH =
-      overrideHookSideHeightMm ?? c.pattiHookSideHeightMm ?? inchToMm(4.0);
-  final stitchDip = (c.pattiStitchSideHeightMm ?? inchToMm(1.5)).clamp(
-    inchToMm(0.25),
-    math.max(inchToMm(0.5), hookSideH - inchToMm(1.75)),
+  final hookSideH = math.max(
+    inchToMm(1.5),
+    overrideHookSideHeightMm ?? c.pattiHookSideHeightMm ?? inchToMm(4.0),
   );
-  final endH = math.max(inchToMm(2.0), hookSideH - stitchDip * 0.25);
+  final stitchDip = safeClamp(
+    c.pattiStitchSideHeightMm ?? inchToMm(1.5),
+    inchToMm(0.25),
+    math.max(inchToMm(0.5), hookSideH - inchToMm(1.0)),
+  );
+  final endH = math.max(
+    inchToMm(1.25),
+    math.min(hookSideH, hookSideH - stitchDip * 0.25),
+  );
 
   final topCurve = CubicBezier(
     Vec2(0, hookSideH),
@@ -232,6 +238,30 @@ PatternPiece buildSharedBackPiece({
   final box = rotated.boundingBox();
   final placed = rotated.translated(origin - Vec2(box.minX, box.minY));
   return (piece: placed, netCurveLenMm: topCurve.arcLength());
+}
+
+/// Returns the net effective side-seam height (excluding top/bottom 0.5" join
+/// margins) of a Cross Patti or Yoke Belt created by [buildSharedCrossPattiPiece].
+double computePattiNetSideHeightMm({
+  required BlouseCustomization customization,
+  double? overrideHookSideHeightMm,
+}) {
+  final hookSideH = math.max(
+    inchToMm(1.5),
+    overrideHookSideHeightMm ??
+        customization.pattiHookSideHeightMm ??
+        inchToMm(4.0),
+  );
+  final stitchDip = safeClamp(
+    customization.pattiStitchSideHeightMm ?? inchToMm(1.5),
+    inchToMm(0.25),
+    math.max(inchToMm(0.5), hookSideH - inchToMm(1.0)),
+  );
+  final endH = math.max(
+    inchToMm(1.25),
+    math.min(hookSideH, hookSideH - stitchDip * 0.25),
+  );
+  return math.max(inchToMm(0.75), endH - inchToMm(1.0));
 }
 
 /// Generates an auto-calculated **45° cross-bias (`ureb`) neck facing / piping strip**

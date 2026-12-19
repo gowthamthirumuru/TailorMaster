@@ -306,8 +306,47 @@ class TailorRepository {
     await (_db.delete(_db.patternDrafts)..where((t) => t.id.equals(id))).go();
   }
 
-  Future<void> restoreDraft(PatternDraft draft) async {
-    await _db.into(_db.patternDrafts).insertOnConflictUpdate(draft);
+  /// Captures associated export logs before deleting so Undo restores both
+  /// the draft and its export history losslessly.
+  Future<List<ExportHistoryData>> getExportHistoryForDraft(String draftId) {
+    return (_db.select(
+      _db.exportHistory,
+    )..where((t) => t.draftId.equals(draftId))).get();
+  }
+
+  /// Restores a deleted draft atomically, nulling any dangling `customerId` or
+  /// `measurementProfileId` foreign keys if those parents were removed meanwhile.
+  Future<void> restoreDraft(
+    PatternDraft draft, {
+    List<ExportHistoryData> exports = const [],
+  }) async {
+    await _db.transaction(() async {
+      String? safeCustomerId = draft.customerId;
+      if (safeCustomerId != null) {
+        final exists = await getCustomer(safeCustomerId);
+        if (exists == null) safeCustomerId = null;
+      }
+
+      String? safeProfileId = draft.measurementProfileId;
+      if (safeProfileId != null) {
+        final exists = await (_db.select(
+          _db.measurementProfiles,
+        )..where((t) => t.id.equals(safeProfileId!))).getSingleOrNull();
+        if (exists == null) safeProfileId = null;
+      }
+
+      final safeDraft = draft.copyWith(
+        customerId: Value(safeCustomerId),
+        measurementProfileId: Value(safeProfileId),
+      );
+      await _db.into(_db.patternDrafts).insertOnConflictUpdate(safeDraft);
+
+      if (exports.isNotEmpty) {
+        await _db.batch((b) {
+          b.insertAllOnConflictUpdate(_db.exportHistory, exports);
+        });
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------

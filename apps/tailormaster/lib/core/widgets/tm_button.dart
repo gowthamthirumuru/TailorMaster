@@ -74,19 +74,26 @@ class TmButton extends StatelessWidget {
       ],
     );
 
+    final isDisabled = effectiveOnPressed == null && !isLoading;
     final button = SizedBox(
       height: TmSpace.touchMin,
       width: fullWidth ? double.infinity : null,
       child: Material(
-        color: effectiveOnPressed == null
+        color: isLoading
             ? (variant == TmButtonVariant.ghost
                   ? Colors.transparent
-                  : c.surfaceMuted)
-            : bg,
+                  : (bg == Colors.transparent
+                        ? c.surfaceMuted
+                        : bg.withValues(alpha: 0.85)))
+            : (isDisabled
+                  ? (variant == TmButtonVariant.ghost
+                        ? Colors.transparent
+                        : c.surfaceMuted)
+                  : bg),
         shape: RoundedRectangleBorder(
           borderRadius: TmRadius.inputAll,
           side: BorderSide(
-            color: effectiveOnPressed == null ? c.borderSubtle : border,
+            color: isDisabled ? c.borderSubtle : border,
             width: border == Colors.transparent ? 0 : 1.25,
           ),
         ),
@@ -96,13 +103,9 @@ class TmButton extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: TmSpace.md),
             child: IconTheme(
-              data: IconThemeData(
-                color: effectiveOnPressed == null ? c.inkMuted : fg,
-              ),
+              data: IconThemeData(color: isDisabled ? c.inkMuted : fg),
               child: DefaultTextStyle.merge(
-                style: TextStyle(
-                  color: effectiveOnPressed == null ? c.inkMuted : fg,
-                ),
+                style: TextStyle(color: isDisabled ? c.inkMuted : fg),
                 child: child,
               ),
             ),

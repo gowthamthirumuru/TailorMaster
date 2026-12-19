@@ -1,25 +1,28 @@
+import '../../ir/contour_path.dart';
 import '../../ir/pattern_document.dart';
 import '../../ir/pattern_piece.dart';
 import '../../math/units.dart';
-import '../../math/vec2.dart';
 import '../../validation/diagnostics.dart';
-import 'blouse_helpers.dart';
 import 'blouse_inputs.dart';
-import 'blouse_parts.dart';
 import 'princess_blouse.dart';
 
 /// Parametric generator for the **Sabyasachi Designer Blouse** — deep sculpted
 /// sweetheart/V princess bodice paired with a broad contoured midriff yoke belt
-/// (`sabya_belt`, ~3.5"–4.25" high) suited for bridal & padded-cup tailoring.
+/// (`sabya_belt`, honoring `pattiHookSideHeightMm` or defaulting to `4.25"`).
+///
+/// Passes `hasPatti: true` into [draftPrincessBlouse] so the upper princess
+/// panels are shortened by the exact net belt height (zero +4" bloat!).
 PatternDocument draftSabyasachiBlouse(BlouseDraftRequest request) {
-  // Force yoke belt present on Sabyasachi silhouette and keep princess geometry.
+  final beltHookH =
+      request.customization.pattiHookSideHeightMm ?? inchToMm(4.25);
+
   final effectiveRequest = BlouseDraftRequest(
     id: request.id,
     title: request.title ?? request.displayTitle,
     measurements: request.measurements,
     family: BlouseFamily.sabyasachi,
     opening: request.opening,
-    hasPatti: false, // We append our own broad sculpted midriff belt below.
+    hasPatti: true,
     sleeveStyle: request.sleeveStyle,
     frontNeckStyle: request.frontNeckStyle,
     backNeckStyle: request.backNeckStyle,
@@ -27,27 +30,11 @@ PatternDocument draftSabyasachiBlouse(BlouseDraftRequest request) {
     fitPreset: request.fitPreset,
   );
 
-  final princessDoc = draftPrincessBlouse(effectiveRequest);
-  final metrics = computeDerivedBlouseMetrics(effectiveRequest);
-  final sideSeam = effectiveRequest.customization.includeFrontSeamAllowance
-      ? (effectiveRequest.customization.sideSeamMm ??
-            inchToMm(effectiveRequest.fitPreset.defaultSideSeamIn))
-      : 0.0;
-  final placket = effectiveRequest.opening == BlouseOpening.frontOpen
-      ? (effectiveRequest.customization.hookSeamMm ??
-            inchToMm(effectiveRequest.fitPreset.defaultHookSeamIn))
-      : 0.0;
-
-  final backBox = princessDoc.pieceById('back')!.boundingBox();
-  final beltResult = buildSharedCrossPattiPiece(
-    request: effectiveRequest,
-    metrics: metrics,
-    sideSeam: sideSeam,
-    placket: placket,
-    origin: Vec2(backBox.maxX + inchToMm(1.5), inchToMm(1.5)),
-    id: 'sabya_belt',
-    name: 'Sabyasachi Belt Yoke',
-    overrideHookSideHeightMm: inchToMm(4.25),
+  final princessDoc = draftPrincessBlouse(
+    effectiveRequest,
+    pattiId: 'sabya_belt',
+    pattiName: 'Sabyasachi Belt Yoke',
+    overrideHookSideHeightMm: beltHookH,
   );
 
   final pieces = <PatternPiece>[
@@ -56,12 +43,18 @@ PatternDocument draftSabyasachiBlouse(BlouseDraftRequest request) {
         PatternPiece(
           id: 'sabya_center',
           name: 'Sabya Center Cup',
-          cutContour: p.cutContour,
+          cutContour: ContourPath(
+            id: 'sabya_center_cut',
+            isClosed: p.cutContour.isClosed,
+            segments: p.cutContour.segments,
+          ),
           stitchContour: p.stitchContour,
           cutQuantity: p.cutQuantity,
           isCutOnFold: p.isCutOnFold,
           isMirroredPair: p.isMirroredPair,
           grainType: p.grainType,
+          internalCutouts: p.internalCutouts,
+          internalLines: p.internalLines,
           foldEdges: p.foldEdges,
           darts: p.darts,
           notches: p.notches,
@@ -75,12 +68,18 @@ PatternDocument draftSabyasachiBlouse(BlouseDraftRequest request) {
         PatternPiece(
           id: 'sabya_side',
           name: 'Sabya Side Panel',
-          cutContour: p.cutContour,
+          cutContour: ContourPath(
+            id: 'sabya_side_cut',
+            isClosed: p.cutContour.isClosed,
+            segments: p.cutContour.segments,
+          ),
           stitchContour: p.stitchContour,
           cutQuantity: p.cutQuantity,
           isCutOnFold: p.isCutOnFold,
           isMirroredPair: p.isMirroredPair,
           grainType: p.grainType,
+          internalCutouts: p.internalCutouts,
+          internalLines: p.internalLines,
           foldEdges: p.foldEdges,
           darts: p.darts,
           notches: p.notches,
@@ -92,15 +91,15 @@ PatternDocument draftSabyasachiBlouse(BlouseDraftRequest request) {
         )
       else
         p,
-    beltResult.piece,
   ];
 
+  final beltPiece = princessDoc.pieceById('sabya_belt')!;
   return PatternDocument(
     id: request.id,
     title: request.displayTitle,
     garmentCategory: 'blouse',
     templateId: request.templateId,
-    formulaVersion: '1.0.0',
+    formulaVersion: '1.1.0',
     pieces: pieces,
     diagnostics: [
       ...princessDoc.diagnostics,
@@ -113,7 +112,7 @@ PatternDocument draftSabyasachiBlouse(BlouseDraftRequest request) {
     ],
     computedMetricsMm: {
       ...princessDoc.computedMetricsMm,
-      'sabyaBeltTopArc': beltResult.netCurveLenMm,
+      'sabyaBeltHeight': beltPiece.boundingBox().width,
     },
     metadata: {
       ...princessDoc.metadata,

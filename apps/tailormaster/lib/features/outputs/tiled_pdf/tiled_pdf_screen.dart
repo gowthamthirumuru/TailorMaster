@@ -11,7 +11,7 @@ import '../../../core/state/app_settings_provider.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/database_providers.dart';
-import '../../studio/state/studio_session_provider.dart';
+import '../output_draft_gate.dart';
 import 'tiled_pdf_renderer.dart';
 
 /// Output #2 — True-scale tiled A4 / A3 / Letter PDF preview, print & share.
@@ -133,236 +133,246 @@ class _TiledPdfScreenState extends ConsumerState<TiledPdfScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final doc = ref.watch(computedPatternProvider);
-    final plan = planPdfTiles(doc, config: _config);
     final c = context.tmColors;
     final split = context.sizeClass.usesSplitPane;
 
-    final printedCount = plan.printedTiles.length;
-    final totalPages = printedCount + (_includeCover ? 1 : 0);
-    final orientLabel = plan.isLandscape ? 'Landscape' : 'Portrait';
+    return OutputDraftGate(
+      draftId: widget.draftId,
+      screenTitle: 'Tiled A4 / A3 PDF',
+      builder: (context, doc, _) {
+        final plan = planPdfTiles(doc, config: _config);
 
-    final previewCard = Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: TmSpace.sm,
-              vertical: TmSpace.xs,
-            ),
-            color: c.surfaceMuted,
-            child: Wrap(
-              spacing: TmSpace.xs,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${plan.paperSize.label} · $orientLabel · ${plan.totalRows}×${plan.totalCols} grid',
-                  style: context.tmText.labelMedium?.copyWith(
-                    color: c.inkPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '$totalPages pages${plan.suppressedBlankCount > 0 ? " (${plan.suppressedBlankCount} blank skipped)" : ""}',
-                  style: context.tmText.labelSmall?.copyWith(
-                    fontFamily: 'JetBrainsMono',
-                    color: c.accentText,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: c.canvas,
-              padding: const EdgeInsets.all(TmSpace.md),
-              child: CustomPaint(
-                painter: _TileMapPainter(
-                  document: doc,
-                  plan: plan,
-                  navy: c.primary,
-                  gold: c.accent,
-                  muted: c.inkMuted,
-                  border: c.borderSubtle,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+        final printedCount = plan.printedTiles.length;
+        final totalPages = printedCount + (_includeCover ? 1 : 0);
+        final orientLabel = plan.isLandscape ? 'Landscape' : 'Portrait';
 
-    final controlsColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const TmBanner(
-          tone: TmBannerTone.warning,
-          title: 'Print at 100% / Actual Size',
-          message:
-              'Disable "Fit to Page" or "Scale to Fit". Measure the 2" × 2" and 5 × 5 cm calibration squares on Page 1 with a steel ruler (±0.5 mm).',
-        ),
-        const SizedBox(height: TmSpace.sm),
-        Card(
+        final previewCard = Card(
           margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(TmSpace.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Paper Size',
-                  style: context.tmText.labelLarge?.copyWith(
-                    color: c.inkPrimary,
-                  ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TmSpace.sm,
+                  vertical: TmSpace.xs,
                 ),
-                const SizedBox(height: TmSpace.xs),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<PdfPaperSize>(
-                    segments: [
-                      for (final s in PdfPaperSize.values)
-                        ButtonSegment(value: s, label: Text(s.label)),
-                    ],
-                    selected: {_config.paperSize},
-                    onSelectionChanged: (sel) => setState(
-                      () => _config = _config.copyWith(paperSize: sel.first),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: TmSpace.sm),
-                Text(
-                  'Orientation',
-                  style: context.tmText.labelLarge?.copyWith(
-                    color: c.inkPrimary,
-                  ),
-                ),
-                const SizedBox(height: TmSpace.xs),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<PdfOrientation>(
-                    segments: const [
-                      ButtonSegment(
-                        value: PdfOrientation.auto,
-                        label: Text('Auto'),
+                color: c.surfaceMuted,
+                child: Wrap(
+                  spacing: TmSpace.xs,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${plan.paperSize.label} · $orientLabel · ${plan.totalRows}×${plan.totalCols} grid',
+                      style: context.tmText.labelMedium?.copyWith(
+                        color: c.inkPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
-                      ButtonSegment(
-                        value: PdfOrientation.portrait,
-                        label: Text('Port.'),
-                      ),
-                      ButtonSegment(
-                        value: PdfOrientation.landscape,
-                        label: Text('Land.'),
-                      ),
-                    ],
-                    selected: {_config.orientation},
-                    onSelectionChanged: (sel) => setState(
-                      () => _config = _config.copyWith(orientation: sel.first),
                     ),
-                  ),
-                ),
-                const SizedBox(height: TmSpace.sm),
-                Text(
-                  'Tape Overlap Margin',
-                  style: context.tmText.labelLarge?.copyWith(
-                    color: c.inkPrimary,
-                  ),
-                ),
-                const SizedBox(height: TmSpace.xs),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<double>(
-                    segments: const [
-                      ButtonSegment(value: 0, label: Text('0 mm')),
-                      ButtonSegment(value: 10, label: Text('10 mm')),
-                      ButtonSegment(value: 15, label: Text('15 mm')),
-                    ],
-                    selected: {_config.overlapMm},
-                    onSelectionChanged: (sel) => setState(
-                      () => _config = _config.copyWith(overlapMm: sel.first),
+                    Text(
+                      '$totalPages pages${plan.suppressedBlankCount > 0 ? " (${plan.suppressedBlankCount} blank skipped)" : ""}',
+                      style: context.tmText.labelSmall?.copyWith(
+                        fontFamily: 'JetBrainsMono',
+                        color: c.accentText,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const Divider(height: TmSpace.lg),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Skip blank tiles'),
-                  subtitle: Text(
-                    plan.suppressedBlankCount > 0
-                        ? 'Saves ${plan.suppressedBlankCount} empty sheet(s)'
-                        : 'No blank tiles in current grid',
-                  ),
-                  value: _config.suppressBlankTiles,
-                  onChanged: (v) => setState(
-                    () => _config = _config.copyWith(suppressBlankTiles: v),
-                  ),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Include Page 1 ruler & map'),
-                  subtitle: const Text('Recommended for 100% scale check'),
-                  value: _includeCover,
-                  onChanged: (v) => setState(() => _includeCover = v),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: TmSpace.md),
-        TmButton(
-          label: 'Print PDF ($totalPages pages)',
-          icon: Icons.print_outlined,
-          isLoading: _busy,
-          fullWidth: true,
-          onPressed: _busy ? null : () => _printPdf(doc, plan),
-        ),
-        const SizedBox(height: TmSpace.xs),
-        TmButton(
-          label: 'Share / Save PDF',
-          icon: Icons.share_outlined,
-          variant: TmButtonVariant.secondary,
-          fullWidth: true,
-          onPressed: _busy ? null : () => _sharePdf(doc, plan),
-        ),
-        const SizedBox(height: TmSpace.xs),
-        TextButton.icon(
-          onPressed: _busy ? null : _printRulerOnly,
-          icon: const Icon(Icons.straighten_rounded, size: 18),
-          label: const Text('Print Calibration Ruler Only'),
-        ),
-      ],
-    );
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tiled A4 / A3 PDF')),
-      body: split
-          ? Padding(
-              padding: const EdgeInsets.all(TmSpace.md),
-              child: Row(
-                children: [
-                  Expanded(flex: 6, child: previewCard),
-                  const SizedBox(width: TmSpace.md),
-                  Expanded(
-                    flex: 5,
-                    child: SingleChildScrollView(child: controlsColumn),
-                  ),
-                ],
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(TmSpace.md),
-              children: [
-                SizedBox(height: 240, child: previewCard),
-                const SizedBox(height: TmSpace.md),
-                controlsColumn,
-              ],
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  color: c.canvas,
+                  padding: const EdgeInsets.all(TmSpace.md),
+                  child: CustomPaint(
+                    painter: _TileMapPainter(
+                      document: doc,
+                      plan: plan,
+                      navy: c.primary,
+                      gold: c.accent,
+                      muted: c.inkMuted,
+                      border: c.borderSubtle,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        final controlsColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const TmBanner(
+              tone: TmBannerTone.warning,
+              title: 'Print at 100% / Actual Size',
+              message:
+                  'Disable "Fit to Page" or "Scale to Fit". Measure the 2" × 2" and 5 × 5 cm calibration squares on Page 1 with a steel ruler (±0.5 mm).',
             ),
+            const SizedBox(height: TmSpace.sm),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(TmSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Paper Size',
+                      style: context.tmText.labelLarge?.copyWith(
+                        color: c.inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: TmSpace.xs),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<PdfPaperSize>(
+                        segments: [
+                          for (final s in PdfPaperSize.values)
+                            ButtonSegment(value: s, label: Text(s.label)),
+                        ],
+                        selected: {_config.paperSize},
+                        onSelectionChanged: (sel) => setState(
+                          () =>
+                              _config = _config.copyWith(paperSize: sel.first),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: TmSpace.sm),
+                    Text(
+                      'Orientation',
+                      style: context.tmText.labelLarge?.copyWith(
+                        color: c.inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: TmSpace.xs),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<PdfOrientation>(
+                        segments: const [
+                          ButtonSegment(
+                            value: PdfOrientation.auto,
+                            label: Text('Auto'),
+                          ),
+                          ButtonSegment(
+                            value: PdfOrientation.portrait,
+                            label: Text('Port.'),
+                          ),
+                          ButtonSegment(
+                            value: PdfOrientation.landscape,
+                            label: Text('Land.'),
+                          ),
+                        ],
+                        selected: {_config.orientation},
+                        onSelectionChanged: (sel) => setState(
+                          () => _config = _config.copyWith(
+                            orientation: sel.first,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: TmSpace.sm),
+                    Text(
+                      'Tape Overlap Margin',
+                      style: context.tmText.labelLarge?.copyWith(
+                        color: c.inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: TmSpace.xs),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<double>(
+                        segments: const [
+                          ButtonSegment(value: 0, label: Text('0 mm')),
+                          ButtonSegment(value: 10, label: Text('10 mm')),
+                          ButtonSegment(value: 15, label: Text('15 mm')),
+                        ],
+                        selected: {_config.overlapMm},
+                        onSelectionChanged: (sel) => setState(
+                          () =>
+                              _config = _config.copyWith(overlapMm: sel.first),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: TmSpace.lg),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Skip blank tiles'),
+                      subtitle: Text(
+                        plan.suppressedBlankCount > 0
+                            ? 'Saves ${plan.suppressedBlankCount} empty sheet(s)'
+                            : 'No blank tiles in current grid',
+                      ),
+                      value: _config.suppressBlankTiles,
+                      onChanged: (v) => setState(
+                        () => _config = _config.copyWith(suppressBlankTiles: v),
+                      ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Include Page 1 ruler & map'),
+                      subtitle: const Text('Recommended for 100% scale check'),
+                      value: _includeCover,
+                      onChanged: (v) => setState(() => _includeCover = v),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: TmSpace.md),
+            TmButton(
+              label: 'Print PDF ($totalPages pages)',
+              icon: Icons.print_outlined,
+              isLoading: _busy,
+              fullWidth: true,
+              onPressed: _busy ? null : () => _printPdf(doc, plan),
+            ),
+            const SizedBox(height: TmSpace.xs),
+            TmButton(
+              label: 'Share / Save PDF',
+              icon: Icons.share_outlined,
+              variant: TmButtonVariant.secondary,
+              fullWidth: true,
+              onPressed: _busy ? null : () => _sharePdf(doc, plan),
+            ),
+            const SizedBox(height: TmSpace.xs),
+            TextButton.icon(
+              onPressed: _busy ? null : _printRulerOnly,
+              icon: const Icon(Icons.straighten_rounded, size: 18),
+              label: const Text('Print Calibration Ruler Only'),
+            ),
+          ],
+        );
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Tiled A4 / A3 PDF')),
+          body: split
+              ? Padding(
+                  padding: const EdgeInsets.all(TmSpace.md),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 6, child: previewCard),
+                      const SizedBox(width: TmSpace.md),
+                      Expanded(
+                        flex: 5,
+                        child: SingleChildScrollView(child: controlsColumn),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(TmSpace.md),
+                  children: [
+                    SizedBox(height: 240, child: previewCard),
+                    const SizedBox(height: TmSpace.md),
+                    controlsColumn,
+                  ],
+                ),
+        );
+      },
     );
   }
 }

@@ -141,40 +141,60 @@ Future<Uint8List> generateCalibrationRulerPdf({
               ),
             ),
             pw.SizedBox(height: 8),
-            pw.CustomPaint(
-              size: const PdfPoint(154 * _kMmToPt, 20 * _kMmToPt),
-              painter: (canvas, size) {
-                final ox = 2 * _kMmToPt;
-                final baseY = 6 * _kMmToPt;
-                canvas
-                  ..setStrokeColor(_navy)
-                  ..setLineWidth(1.0)
-                  ..drawLine(ox, baseY, ox + 150 * _kMmToPt, baseY)
-                  ..strokePath();
-                for (var mm = 0; mm <= 150; mm++) {
-                  final x = ox + mm * _kMmToPt;
-                  final isCm = mm % 10 == 0;
-                  final isHalf = mm % 5 == 0;
-                  final h = isCm
-                      ? 8 * _kMmToPt
-                      : (isHalf ? 5.5 * _kMmToPt : 3.2 * _kMmToPt);
-                  canvas
-                    ..setStrokeColor(isCm ? _navy : _muted)
-                    ..setLineWidth(isCm ? 0.9 : 0.45)
-                    ..drawLine(x, baseY, x, baseY + h)
-                    ..strokePath();
-                }
-              },
-            ),
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(left: 2 * _kMmToPt),
-              child: pw.Text(
-                '0 cm               3 cm               6 cm               9 cm               12 cm             15 cm',
-                style: pw.TextStyle(
-                  font: pw.Font.courier(),
-                  fontSize: 8,
-                  color: _navy,
-                ),
+            pw.SizedBox(
+              width: 168 * _kMmToPt,
+              height: 24 * _kMmToPt,
+              child: pw.Stack(
+                children: [
+                  pw.Positioned(
+                    left: 0,
+                    bottom: 8 * _kMmToPt,
+                    child: pw.CustomPaint(
+                      size: const PdfPoint(168 * _kMmToPt, 14 * _kMmToPt),
+                      painter: (canvas, size) {
+                        const ox = 8 * _kMmToPt;
+                        const baseY = 0.5;
+                        canvas
+                          ..setStrokeColor(_navy)
+                          ..setLineWidth(1.0)
+                          ..drawLine(ox, baseY, ox + 150 * _kMmToPt, baseY)
+                          ..strokePath();
+                        for (var mm = 0; mm <= 150; mm++) {
+                          final x = ox + mm * _kMmToPt;
+                          final isCm = mm % 10 == 0;
+                          final isHalf = mm % 5 == 0;
+                          final h = isCm
+                              ? 8 * _kMmToPt
+                              : (isHalf ? 5.5 * _kMmToPt : 3.2 * _kMmToPt);
+                          canvas
+                            ..setStrokeColor(isCm ? _navy : _muted)
+                            ..setLineWidth(isCm ? 0.9 : 0.45)
+                            ..drawLine(x, baseY, x, baseY + h)
+                            ..strokePath();
+                        }
+                      },
+                    ),
+                  ),
+                  for (var cm = 0; cm <= 15; cm++)
+                    pw.Positioned(
+                      left: (8 + cm * 10) * _kMmToPt - 10,
+                      bottom: 0,
+                      child: pw.SizedBox(
+                        width: 20,
+                        child: pw.Text(
+                          cm == 0 || cm % 3 == 0 ? '$cm cm' : '$cm',
+                          textAlign: pw.TextAlign.center,
+                          style: pw.TextStyle(
+                            fontSize: 6.5,
+                            fontWeight: cm % 3 == 0
+                                ? pw.FontWeight.bold
+                                : pw.FontWeight.normal,
+                            color: _navy,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             pw.SizedBox(height: 24),
@@ -187,45 +207,65 @@ Future<Uint8List> generateCalibrationRulerPdf({
               ),
             ),
             pw.SizedBox(height: 8),
-            pw.CustomPaint(
-              size: const PdfPoint(156 * _kMmToPt, 20 * _kMmToPt),
-              painter: (canvas, size) {
-                final ox = 2 * _kMmToPt;
-                final baseY = 6 * _kMmToPt;
-                final sixInPt = 6 * 25.4 * _kMmToPt;
-                canvas
-                  ..setStrokeColor(_navy)
-                  ..setLineWidth(1.0)
-                  ..drawLine(ox, baseY, ox + sixInPt, baseY)
-                  ..strokePath();
-                // 1/8" ticks up to 6"
-                for (var eighth = 0; eighth <= 48; eighth++) {
-                  final x = ox + (eighth / 8.0) * 25.4 * _kMmToPt;
-                  final isInch = eighth % 8 == 0;
-                  final isHalf = eighth % 4 == 0;
-                  final isQuarter = eighth % 2 == 0;
-                  final h = isInch
-                      ? 8.5 * _kMmToPt
-                      : (isHalf
-                            ? 6.0 * _kMmToPt
-                            : (isQuarter ? 4.5 * _kMmToPt : 3.0 * _kMmToPt));
-                  canvas
-                    ..setStrokeColor(isInch ? _navy : _muted)
-                    ..setLineWidth(isInch ? 0.9 : 0.45)
-                    ..drawLine(x, baseY, x, baseY + h)
-                    ..strokePath();
-                }
-              },
-            ),
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(left: 2 * _kMmToPt),
-              child: pw.Text(
-                '0"         1"         2"         3"         4"         5"         6"',
-                style: pw.TextStyle(
-                  font: pw.Font.courier(),
-                  fontSize: 8.5,
-                  color: _navy,
-                ),
+            pw.SizedBox(
+              width: 170 * _kMmToPt,
+              height: 24 * _kMmToPt,
+              child: pw.Stack(
+                children: [
+                  pw.Positioned(
+                    left: 0,
+                    bottom: 8 * _kMmToPt,
+                    child: pw.CustomPaint(
+                      size: const PdfPoint(170 * _kMmToPt, 14 * _kMmToPt),
+                      painter: (canvas, size) {
+                        const ox = 8 * _kMmToPt;
+                        const baseY = 0.5;
+                        const sixInPt = 6 * 25.4 * _kMmToPt;
+                        canvas
+                          ..setStrokeColor(_navy)
+                          ..setLineWidth(1.0)
+                          ..drawLine(ox, baseY, ox + sixInPt, baseY)
+                          ..strokePath();
+                        // 1/8" ticks up to 6"
+                        for (var eighth = 0; eighth <= 48; eighth++) {
+                          final x = ox + (eighth / 8.0) * 25.4 * _kMmToPt;
+                          final isInch = eighth % 8 == 0;
+                          final isHalf = eighth % 4 == 0;
+                          final isQuarter = eighth % 2 == 0;
+                          final h = isInch
+                              ? 8.5 * _kMmToPt
+                              : (isHalf
+                                    ? 6.0 * _kMmToPt
+                                    : (isQuarter
+                                          ? 4.5 * _kMmToPt
+                                          : 3.0 * _kMmToPt));
+                          canvas
+                            ..setStrokeColor(isInch ? _navy : _muted)
+                            ..setLineWidth(isInch ? 0.9 : 0.45)
+                            ..drawLine(x, baseY, x, baseY + h)
+                            ..strokePath();
+                        }
+                      },
+                    ),
+                  ),
+                  for (var inch = 0; inch <= 6; inch++)
+                    pw.Positioned(
+                      left: (8 + inch * 25.4) * _kMmToPt - 10,
+                      bottom: 0,
+                      child: pw.SizedBox(
+                        width: 20,
+                        child: pw.Text(
+                          '$inch"',
+                          textAlign: pw.TextAlign.center,
+                          style: pw.TextStyle(
+                            fontSize: 7.5,
+                            fontWeight: pw.FontWeight.bold,
+                            color: _navy,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             pw.Spacer(),

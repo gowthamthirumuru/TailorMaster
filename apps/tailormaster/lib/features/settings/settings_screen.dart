@@ -16,6 +16,7 @@ import '../../data/repositories/backup_service.dart';
 import '../../data/repositories/database_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../outputs/tiled_pdf/tiled_pdf_renderer.dart';
+import '../studio/state/studio_session_provider.dart';
 
 /// Settings screen providing live unit switching, default side seam margin,
 /// all 7 studio color themes, printer calibration, local `.zip` backup/restore,
@@ -82,7 +83,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _backupBusy = true);
     try {
@@ -104,16 +105,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final summary = await ref
           .read(backupServiceProvider)
           .restoreFromZip(bytes);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Restored ${summary.customers} customers and '
-              '${summary.drafts} drafts.',
-            ),
+      // Reset in-memory session & cached DB providers so no pre-restore IDs
+      // remain active to overwrite or trigger FK errors against restored rows.
+      if (!mounted) return;
+      ref.invalidate(studioSessionProvider);
+      ref.invalidate(recentDraftsProvider);
+      ref.invalidate(draftsStreamProvider);
+      ref.invalidate(customersStreamProvider);
+      ref.invalidate(customerProfilesProvider);
+      ref.invalidate(customerDraftsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Restored ${summary.customers} customers and '
+            '${summary.drafts} drafts.',
           ),
-        );
-      }
+        ),
+      );
     } on BackupException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
