@@ -1,0 +1,32 @@
+# Dart & Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+*.g.dart.bak
+
+# IDE & OS
+.idea/
+.vscode/*.log
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Android signing & secrets (NEVER commit)
+**/android/key.properties
+**/android/app/*.jks
+**/android/app/*.keystore
+**/android/local.properties
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.mobileprovision
+.env
+.env.*
+
+# Generated exports / temp files
+tmp/
+*.log

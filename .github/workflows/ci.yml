@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  analyze_and_test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Install workspace dependencies
+        run: dart pub get
+
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed packages/pattern_core/lib packages/pattern_core/test apps/tailormaster/lib apps/tailormaster/test
+
+      - name: Analyze pattern_core
+        run: dart analyze --fatal-infos packages/pattern_core
+
+      - name: Test pattern_core
+        run: dart test packages/pattern_core
+
+      - name: Analyze tailormaster app
+        run: flutter analyze apps/tailormaster
+
+      - name: Test tailormaster app
+        working-directory: apps/tailormaster
+        run: flutter test

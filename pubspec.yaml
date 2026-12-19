@@ -1,0 +1,10 @@
+name: tailormaster_workspace
+description: TailorMaster monorepo — pure Dart pattern CAD engine and Flutter mobile app.
+publish_to: 'none'
+
+environment:
+  sdk: ^3.9.2
+
+workspace:
+  - packages/pattern_core
+  - apps/tailormaster
