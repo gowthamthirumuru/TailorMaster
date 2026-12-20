@@ -173,18 +173,27 @@ NestedLayout nestPatternForRoll(
     }
 
     if (piece.isCutOnFold) {
-      candidates.add(
-        _NestCandidate(
-          piece: piece,
-          widthMm: box.width * 2.0,
-          heightMm: box.height,
-          polygonAreaMm2: halfArea * 2.0,
-          copyIndex: 1,
-          totalCopies: 1,
-          isMirroredCopy: false,
-          isUnfoldedOnFold: true,
-        ),
-      );
+      final fold = piece.foldEdges.firstOrNull;
+      final isHorizontalFold =
+          fold != null &&
+          (fold.end.x - fold.start.x).abs() > (fold.end.y - fold.start.y).abs();
+      final unfoldedW = isHorizontalFold ? box.width : box.width * 2.0;
+      final unfoldedH = isHorizontalFold ? box.height * 2.0 : box.height;
+      final qty = math.max(1, piece.cutQuantity);
+      for (var i = 1; i <= qty; i++) {
+        candidates.add(
+          _NestCandidate(
+            piece: piece,
+            widthMm: unfoldedW,
+            heightMm: unfoldedH,
+            polygonAreaMm2: halfArea * 2.0,
+            copyIndex: i,
+            totalCopies: qty,
+            isMirroredCopy: false,
+            isUnfoldedOnFold: true,
+          ),
+        );
+      }
     } else {
       final qty = math.max(1, piece.cutQuantity);
       for (var i = 1; i <= qty; i++) {

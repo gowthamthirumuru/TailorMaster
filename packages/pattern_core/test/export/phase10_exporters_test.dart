@@ -20,7 +20,7 @@ void main() {
         final layout = nestPatternForRoll(doc, rollWidthMm: roll.widthMm);
         final expectedCopies = doc.pieces.fold<int>(
           0,
-          (sum, p) => sum + (p.isCutOnFold ? 1 : p.cutQuantity),
+          (sum, p) => sum + (p.cutQuantity < 1 ? 1 : p.cutQuantity),
         );
         expect(layout.placed, hasLength(expectedCopies));
         expect(layout.estimatedMainMeters, inInclusiveRange(0.7, 3.0));

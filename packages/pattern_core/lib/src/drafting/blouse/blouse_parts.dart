@@ -41,7 +41,7 @@ PatternPiece buildSharedBackPiece({
   final neckMargin = topMargin > 0
       ? math.min(inchToMm(0.25), topMargin * 0.6)
       : 0.0;
-  final armholeSeam = sideSeam > 0
+  final armholeSeam = (sideSeam > 0 || topMargin > 0)
       ? math.min(inchToMm(0.375), topMargin > 0 ? topMargin : inchToMm(0.375))
       : 0.0;
   final neckMaxX = math.max(neckTopX + neckMargin, halfShX - inchToMm(0.25));
@@ -287,7 +287,12 @@ PatternPiece buildSharedBackPiece({
       ],
     ),
     cutQuantity: 2,
-    isMirroredPair: true,
+    isCutOnFold: request.opening == BlouseOpening.backOpen,
+    isMirroredPair: request.opening != BlouseOpening.backOpen,
+    foldEdges: [
+      if (request.opening == BlouseOpening.backOpen)
+        FoldEdge(start: const Vec2(0, 0), end: Vec2(0, hookSideH)),
+    ],
     grainType: GrainType.straight,
     grainline: Grainline(
       start: Vec2(pattiLen * 0.25, endH * 0.42),

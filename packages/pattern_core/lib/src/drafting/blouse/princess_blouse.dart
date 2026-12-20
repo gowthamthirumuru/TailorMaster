@@ -137,7 +137,7 @@ PatternDocument draftPrincessBlouse(
   final neckMargin = topMargin > 0
       ? math.min(inchToMm(0.25), topMargin * 0.6)
       : 0.0;
-  final armholeSeam = frontSideSeam > 0
+  final armholeSeam = (frontSideSeam > 0 || topMargin > 0)
       ? math.min(inchToMm(0.375), topMargin > 0 ? topMargin : inchToMm(0.375))
       : 0.0;
   final neckMaxX = math.max(neckTopX + neckMargin, halfShX - inchToMm(0.25));
@@ -523,7 +523,9 @@ PatternDocument draftPrincessBlouse(
             lengthAMm: metrics.totalArmholeArcMm,
             lengthBMm: sleeveCapArcMm,
             minEaseMm: inchToMm(0.0),
-            maxEaseMm: inchToMm(1.75),
+            maxEaseMm: request.sleeveStyle == BasicSleeveStyle.puff
+                ? inchToMm(5.5)
+                : inchToMm(1.75),
           )
           case final warn?)
         warn,

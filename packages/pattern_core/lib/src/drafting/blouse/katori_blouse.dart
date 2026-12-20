@@ -98,15 +98,36 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
   // 3) Single shared front bodice block split along `cradleCurve` so BOTH
   // `katori_cup` and `katori_side` share exact curve length (`0.00 mm` diff!).
   final frontH = math.max(
-    m.lengthMm - pattiNetSideH + inchToMm(0.75) + metrics.extraFrontLengthMm,
+    m.lengthMm -
+        pattiNetSideH +
+        topMargin +
+        botMargin +
+        inchToMm(0.75) +
+        metrics.extraFrontLengthMm,
     m.frontDartPointMm + inchToMm(2.5),
   );
   final underarmY = math.max(inchToMm(4.25), frontH - metrics.armholeHeightMm);
+  final backSideVertical = math.max(
+    inchToMm(2.0),
+    m.lengthMm + topMargin - metrics.armholeHeightMm,
+  );
+  final targetSideVertical = math.max(
+    inchToMm(2.0),
+    backSideVertical - pattiNetSideH,
+  );
+  final sideWaistRise = math.max(
+    0.0,
+    underarmY - botMargin - targetSideVertical,
+  );
+  final armholeSeam = (frontSideSeam > 0 || topMargin > 0)
+      ? math.min(inchToMm(0.375), topMargin > 0 ? topMargin : inchToMm(0.375))
+      : 0.0;
   final neckTopX = metrics.neckTopXMm + frontPlacket;
   final halfShX = metrics.effectiveHalfShoulderMm + frontPlacket;
   final chestStitchX =
       metrics.effectiveCenterChestMm / 4.0 + inchToMm(0.25) + frontPlacket;
   final chestCutX = chestStitchX + frontSideSeam;
+  final cutChestJoinX = math.max(chestCutX, chestStitchX + armholeSeam);
 
   final cupDartHalf = inchToMm(0.75) + metrics.extraDartIntakeMm * 0.25;
   final cupDartTotal = cupDartHalf * 2.0;
@@ -125,10 +146,10 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
   final sideBottomRightX = math.max(cradleInnerX + inchToMm(1.5), totalBottomW);
 
   final frontArmhole = buildFrontArmholeBezier(
-    halfShoulderX: halfShX,
+    halfShoulderX: halfShX + armholeSeam,
     shoulderTipY: frontH - slope,
-    chestX: chestStitchX,
-    underarmY: underarmY,
+    chestX: chestStitchX + armholeSeam,
+    underarmY: underarmY + armholeSeam,
     bellyFactor: request.fitPreset.armholeFrontBellyFactor,
     scoopMm: inchToMm(request.fitPreset.frontArmholeScoopIn),
   );
@@ -148,6 +169,16 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
     sideBottomRightX - frontSideSeam,
   );
   final topStitchY = frontH - topMargin;
+  // Extract exact sub-curve of `cradleCurve` between `y = topStitchY` and
+  // `y = botMargin` so stitch cradle stays strictly inside cut cradle on BOTH
+  // `katori_side` and `katori_cup` regardless of bust/waist ratio!
+  final cradleStitch = _sliceCurveByY(
+    cradleCurve,
+    topY: topStitchY,
+    bottomY: botMargin,
+  );
+  final cradleTopPt = cradleStitch.p0;
+  final cradleBotPt = cradleStitch.p3;
   final frontArmholeStitch = buildFrontArmholeBezier(
     halfShoulderX: halfShX,
     shoulderTipY: topStitchY - slope,
@@ -168,12 +199,21 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
       id: 'katori_side_cut',
       isClosed: true,
       segments: [
-        LineSegment(Vec2(neckTopX, frontH), Vec2(halfShX, frontH - slope)),
-        CubicSegment(frontArmhole),
-        LineSegment(Vec2(chestStitchX, underarmY), Vec2(chestCutX, underarmY)),
-        LineSegment(Vec2(chestCutX, underarmY), Vec2(sideBottomRightX, 0)),
         LineSegment(
-          Vec2(sideBottomRightX, 0),
+          Vec2(neckTopX, frontH),
+          Vec2(halfShX + armholeSeam, frontH - slope),
+        ),
+        CubicSegment(frontArmhole),
+        LineSegment(
+          Vec2(chestStitchX + armholeSeam, underarmY + armholeSeam),
+          Vec2(cutChestJoinX, underarmY + armholeSeam),
+        ),
+        LineSegment(
+          Vec2(cutChestJoinX, underarmY + armholeSeam),
+          Vec2(sideBottomRightX, sideWaistRise),
+        ),
+        LineSegment(
+          Vec2(sideBottomRightX, sideWaistRise),
           Vec2(cradleInnerX - cradleJoinSA, 0),
         ),
         CubicSegment(cradleCurve.translated(sideCradleShift).reversed()),
@@ -187,30 +227,17 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
       id: 'katori_side_stitch',
       isClosed: true,
       segments: [
-        LineSegment(
-          Vec2(neckTopX, topStitchY),
-          Vec2(halfShX, topStitchY - slope),
-        ),
+        LineSegment(cradleTopPt, Vec2(halfShX, topStitchY - slope)),
         CubicSegment(frontArmholeStitch),
         LineSegment(
           Vec2(chestStitchX, underarmY),
-          Vec2(sideRightStitchX, botMargin),
+          Vec2(sideRightStitchX, sideWaistRise + botMargin),
         ),
         LineSegment(
-          Vec2(sideRightStitchX, botMargin),
-          Vec2(cradleInnerX, botMargin),
+          Vec2(sideRightStitchX, sideWaistRise + botMargin),
+          cradleBotPt,
         ),
-        CubicSegment(
-          CubicBezier(
-            Vec2(neckTopX, topStitchY),
-            Vec2(cradleInnerX - inchToMm(0.15), topStitchY * 0.68),
-            Vec2(
-              cradleInnerX + inchToMm(0.35),
-              botMargin + (topStitchY - botMargin) * 0.30,
-            ),
-            Vec2(cradleInnerX, botMargin),
-          ).reversed(),
-        ),
+        CubicSegment(cradleStitch.reversed()),
       ],
     ),
     cutQuantity: 2,
@@ -276,11 +303,8 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
     botMargin + inchToMm(0.75),
     cupNeckBottomY - neckMargin,
   );
-  final cupNeckStitchTopX = math.min(
-    cradleInnerX - inchToMm(0.2),
-    neckTopX + neckMargin,
-  );
-
+  // Anchor the stitch neck top directly onto `cradleTopPt` so there is ZERO
+  // backwards segment or self-intersection across all 14 neck styles.
   final cupRaw = PatternPiece(
     id: 'katori_cup',
     name: 'Katori Cup (Bias)',
@@ -296,7 +320,10 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
           neckTopX: neckTopX,
           topY: frontH,
           broadWidthMm: frontNeckBroad,
-          maxAllowedX: halfShX - inchToMm(0.25),
+          maxAllowedX: math.min(
+            neckTopX + cradleJoinSA,
+            halfShX - inchToMm(0.25),
+          ),
         ),
         LineSegment(
           Vec2(neckTopX, frontH),
@@ -318,30 +345,13 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
           style: effectiveFrontNeck,
           centerX: frontPlacket,
           bottomY: cupNeckStitchBottomY,
-          neckTopX: cupNeckStitchTopX,
-          topY: topStitchY,
+          neckTopX: cradleTopPt.x,
+          topY: cradleTopPt.y,
           broadWidthMm: frontNeckBroad,
-          maxAllowedX: halfShX - inchToMm(0.25),
+          maxAllowedX: cradleTopPt.x,
         ),
-        LineSegment(
-          Vec2(cupNeckStitchTopX, topStitchY),
-          Vec2(neckTopX, topStitchY),
-        ),
-        CubicSegment(
-          CubicBezier(
-            Vec2(neckTopX, topStitchY),
-            Vec2(cradleInnerX - inchToMm(0.15), topStitchY * 0.68),
-            Vec2(
-              cradleInnerX + inchToMm(0.35),
-              botMargin + (topStitchY - botMargin) * 0.30,
-            ),
-            Vec2(cradleInnerX, botMargin),
-          ),
-        ),
-        LineSegment(
-          Vec2(cradleInnerX, botMargin),
-          Vec2(frontPlacket, botMargin),
-        ),
+        CubicSegment(cradleStitch),
+        LineSegment(cradleBotPt, Vec2(frontPlacket, botMargin)),
       ],
     ),
     cutQuantity: 2,
@@ -490,4 +500,35 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
       'backNeck': request.backNeckStyle.label,
     },
   );
+}
+
+/// Extracts the exact sub-curve of a monotonically descending [CubicBezier]
+/// between [topY] (near `t = 0`) and [bottomY] (near `t = 1`).
+CubicBezier _sliceCurveByY(
+  CubicBezier curve, {
+  required double topY,
+  required double bottomY,
+}) {
+  double findTForY(double targetY) {
+    if (targetY >= curve.p0.y) return 0.0;
+    if (targetY <= curve.p3.y) return 1.0;
+    var lo = 0.0;
+    var hi = 1.0;
+    for (var i = 0; i < 20; i++) {
+      final mid = 0.5 * (lo + hi);
+      if (curve.pointAt(mid).y > targetY) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return 0.5 * (lo + hi);
+  }
+
+  final tTop = findTForY(topY);
+  final tBot = findTForY(bottomY);
+  if (tTop >= tBot) return curve;
+  final afterTop = tTop > 1e-6 ? curve.splitAt(tTop).$2 : curve;
+  final relBot = ((tBot - tTop) / (1.0 - tTop)).clamp(0.0, 1.0);
+  return relBot < 1.0 - 1e-6 ? afterTop.splitAt(relBot).$1 : afterTop;
 }

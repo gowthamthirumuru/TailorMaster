@@ -115,19 +115,19 @@ PatternPiece buildBaseSleevePiece({
     Vec2(centerX + solvedBicepHalf, bicepY),
   );
 
-  // Outer CUT crown offset upward by `topMargin` (true cap seam allowance).
-  final bicepCutY = bicepY + topMargin * 0.65;
+  // Outer CUT crown offset upward by `topMargin` (true cap seam allowance),
+  // anchored cleanly at `bicepY` so stitch contour never dips below cut edge.
   final frontCapCut = CubicBezier(
-    Vec2(centerX - solvedBicepHalf, bicepCutY),
-    Vec2(centerX - solvedBicepHalf * 0.56, bicepCutY),
+    Vec2(centerX - solvedBicepHalf, bicepY),
+    Vec2(centerX - solvedBicepHalf * 0.56, bicepY),
     Vec2(centerX - solvedBicepHalf * 0.42, crownY),
     Vec2(centerX, crownY),
   );
   final backCapCut = CubicBezier(
     Vec2(centerX, crownY),
     Vec2(centerX + solvedBicepHalf * 0.44, crownY),
-    Vec2(centerX + solvedBicepHalf * 0.60, bicepCutY + 8.0),
-    Vec2(centerX + solvedBicepHalf, bicepCutY),
+    Vec2(centerX + solvedBicepHalf * 0.60, bicepY + 8.0),
+    Vec2(centerX + solvedBicepHalf, bicepY),
   );
 
   final stitchContour = ContourPath(
@@ -156,18 +156,18 @@ PatternPiece buildBaseSleevePiece({
     isClosed: true,
     segments: [
       LineSegment(Vec2(leftHemCutX, hemCutY), Vec2(rightHemCutX, hemCutY)),
-      LineSegment(Vec2(rightHemCutX, hemCutY), Vec2(rightBicepCutX, bicepCutY)),
+      LineSegment(Vec2(rightHemCutX, hemCutY), Vec2(rightBicepCutX, bicepY)),
       LineSegment(
-        Vec2(rightBicepCutX, bicepCutY),
-        Vec2(centerX + solvedBicepHalf, bicepCutY),
+        Vec2(rightBicepCutX, bicepY),
+        Vec2(centerX + solvedBicepHalf, bicepY),
       ),
       CubicSegment(backCapCut.reversed()),
       CubicSegment(frontCapCut.reversed()),
       LineSegment(
-        Vec2(centerX - solvedBicepHalf, bicepCutY),
-        Vec2(leftBicepCutX, bicepCutY),
+        Vec2(centerX - solvedBicepHalf, bicepY),
+        Vec2(leftBicepCutX, bicepY),
       ),
-      LineSegment(Vec2(leftBicepCutX, bicepCutY), Vec2(leftHemCutX, hemCutY)),
+      LineSegment(Vec2(leftBicepCutX, bicepY), Vec2(leftHemCutX, hemCutY)),
     ],
   );
 
