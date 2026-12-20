@@ -79,17 +79,12 @@ void main() {
       expect(find.textContaining('0 / '), findsOneWidget);
       expect(find.text('Step 1 of 6'), findsOneWidget);
 
-      // Mark Step 1 done -> counter updates to 1 / N
-      await tester.ensureVisible(find.text('Mark Done'));
+      // Mark Step 1 done -> counter updates to 1 / N and advances to Step 2
+      await tester.ensureVisible(find.text('Mark Done & Next'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mark Done'));
+      await tester.tap(find.text('Mark Done & Next'));
       await tester.pumpAndSettle();
-      expect(find.text('Marked Done'), findsOneWidget);
       expect(find.textContaining('1 / '), findsOneWidget);
-
-      // Navigate Next -> Step 2 (Back Length in inches)
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       expect(find.text('Step 2 of 6'), findsOneWidget);
       expect(find.textContaining(' in'), findsWidgets);
 
@@ -99,10 +94,11 @@ void main() {
       expect(find.text('cm'), findsOneWidget);
       expect(find.textContaining(' cm'), findsWidgets);
 
-      // Navigate Prev -> back to Step 1
+      // Navigate Prev -> back to Step 1 (shows Marked Done)
       await tester.tap(find.text('Prev'));
       await tester.pumpAndSettle();
       expect(find.text('Step 1 of 6'), findsOneWidget);
+      expect(find.text('Marked Done'), findsOneWidget);
 
       // Open Easy Stitching Order sheet
       await tester.tap(find.byTooltip('Stitching Order'));

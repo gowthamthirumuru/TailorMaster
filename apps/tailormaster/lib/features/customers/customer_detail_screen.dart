@@ -130,194 +130,204 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(TmSpace.md),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(TmSpace.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1040),
+              child: ListView(
+                padding: const EdgeInsets.all(TmSpace.md),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(TmSpace.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CircleAvatar(
-                            radius: 24,
-                            backgroundColor: c.selectedTint,
-                            child: Text(
-                              _safeInitial(cust.name),
-                              style: TextStyle(
-                                color: c.primary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 18,
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 24,
+                                backgroundColor: c.selectedTint,
+                                child: Text(
+                                  _safeInitial(cust.name),
+                                  style: TextStyle(
+                                    color: c.primary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 18,
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: TmSpace.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      cust.name,
+                                      style: context.tmText.titleLarge,
+                                    ),
+                                    Text(
+                                      [
+                                        cust.customerCode,
+                                        if (cust.phone != null &&
+                                            cust.phone!.isNotEmpty)
+                                          cust.phone!,
+                                      ].join(' · '),
+                                      style: TextStyle(color: c.inkSecondary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: TmSpace.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  cust.name,
-                                  style: context.tmText.titleLarge,
-                                ),
-                                Text(
-                                  [
-                                    cust.customerCode,
-                                    if (cust.phone != null &&
-                                        cust.phone!.isNotEmpty)
-                                      cust.phone!,
-                                  ].join(' · '),
-                                  style: TextStyle(color: c.inkSecondary),
-                                ),
-                              ],
+                          if (cust.notes != null && cust.notes!.isNotEmpty) ...[
+                            const SizedBox(height: TmSpace.sm),
+                            Text(
+                              cust.notes!,
+                              style: TextStyle(color: c.inkSecondary),
                             ),
+                          ],
+                          const SizedBox(height: TmSpace.md),
+                          TmButton(
+                            label: 'New Blouse Draft for ${cust.name}',
+                            icon: Icons.add,
+                            fullWidth: true,
+                            onPressed: () {
+                              ref
+                                  .read(studioSessionProvider.notifier)
+                                  .startNew(
+                                    customerId: cust.id,
+                                    customerName: cust.name,
+                                  );
+                              context.push('/studio/measurements');
+                            },
                           ),
                         ],
                       ),
-                      if (cust.notes != null && cust.notes!.isNotEmpty) ...[
-                        const SizedBox(height: TmSpace.sm),
-                        Text(
-                          cust.notes!,
-                          style: TextStyle(color: c.inkSecondary),
-                        ),
-                      ],
-                      const SizedBox(height: TmSpace.md),
-                      TmButton(
-                        label: 'New Blouse Draft for ${cust.name}',
-                        icon: Icons.add,
-                        fullWidth: true,
-                        onPressed: () {
-                          ref
-                              .read(studioSessionProvider.notifier)
-                              .startNew(
-                                customerId: cust.id,
-                                customerName: cust.name,
-                              );
-                          context.push('/studio/measurements');
-                        },
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: TmSpace.lg),
-              Text('Measurement Profiles', style: context.tmText.titleLarge),
-              const SizedBox(height: TmSpace.xs),
-              profilesAsync.when(
-                data: (profiles) => profiles.isEmpty
-                    ? Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(TmSpace.md),
-                          child: Text(
-                            'No saved profiles yet. Tap "Save Profile" on the '
-                            'Measurements screen to store Trial revisions.',
-                            style: TextStyle(color: c.inkSecondary),
+                  const SizedBox(height: TmSpace.lg),
+                  Text(
+                    'Measurement Profiles',
+                    style: context.tmText.titleLarge,
+                  ),
+                  const SizedBox(height: TmSpace.xs),
+                  profilesAsync.when(
+                    data: (profiles) => profiles.isEmpty
+                        ? Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(TmSpace.md),
+                              child: Text(
+                                'No saved profiles yet. Tap "Save Profile" on the '
+                                'Measurements screen to store Trial revisions.',
+                                style: TextStyle(color: c.inkSecondary),
+                              ),
+                            ),
+                          )
+                        : Column(
+                            children: [
+                              for (final p in profiles) ...[
+                                Builder(
+                                  builder: (_) {
+                                    final decoded = _safeDecodeMeasurements(
+                                      p.measurementsJson,
+                                    );
+                                    return Card(
+                                      margin: const EdgeInsets.only(
+                                        bottom: TmSpace.xs,
+                                      ),
+                                      child: ListTile(
+                                        title: Text(p.label),
+                                        subtitle: Text(
+                                          decoded == null
+                                              ? 'Corrupted profile data'
+                                              : '${p.source == "stitchedGarment" ? "Old Blouse" : "Body"}'
+                                                    '${p.presetSize == null ? "" : " · Size ${p.presetSize}\""}'
+                                                    ' · Bust ${formatMeasurement(decoded.centerChestMm, unit)}',
+                                        ),
+                                        trailing: TextButton(
+                                          onPressed: decoded == null
+                                              ? null
+                                              : () {
+                                                  ref
+                                                      .read(
+                                                        studioSessionProvider
+                                                            .notifier,
+                                                      )
+                                                      .startNew(
+                                                        customerId: cust.id,
+                                                        customerName: cust.name,
+                                                        initialMeasurements:
+                                                            decoded,
+                                                        profileId: p.id,
+                                                      );
+                                                  context.push(
+                                                    '/studio/measurements',
+                                                  );
+                                                },
+                                          child: const Text('Use'),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ],
                           ),
-                        ),
-                      )
-                    : Column(
-                        children: [
-                          for (final p in profiles) ...[
-                            Builder(
-                              builder: (_) {
-                                final decoded = _safeDecodeMeasurements(
-                                  p.measurementsJson,
-                                );
-                                return Card(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) =>
+                        const Text('Could not load measurement profiles.'),
+                  ),
+                  const SizedBox(height: TmSpace.lg),
+                  Text('Past Drafts', style: context.tmText.titleLarge),
+                  const SizedBox(height: TmSpace.xs),
+                  draftsAsync.when(
+                    data: (drafts) => drafts.isEmpty
+                        ? Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(TmSpace.md),
+                              child: Text(
+                                'No drafts linked to this customer yet.',
+                                style: TextStyle(color: c.inkSecondary),
+                              ),
+                            ),
+                          )
+                        : Column(
+                            children: [
+                              for (final d in drafts)
+                                Card(
                                   margin: const EdgeInsets.only(
                                     bottom: TmSpace.xs,
                                   ),
                                   child: ListTile(
-                                    title: Text(p.label),
-                                    subtitle: Text(
-                                      decoded == null
-                                          ? 'Corrupted profile data'
-                                          : '${p.source == "stitchedGarment" ? "Old Blouse" : "Body"}'
-                                                '${p.presetSize == null ? "" : " · Size ${p.presetSize}\""}'
-                                                ' · Bust ${formatMeasurement(decoded.centerChestMm, unit)}',
+                                    leading: Icon(
+                                      Icons.architecture_outlined,
+                                      color: c.primary,
                                     ),
-                                    trailing: TextButton(
-                                      onPressed: decoded == null
-                                          ? null
-                                          : () {
-                                              ref
-                                                  .read(
-                                                    studioSessionProvider
-                                                        .notifier,
-                                                  )
-                                                  .startNew(
-                                                    customerId: cust.id,
-                                                    customerName: cust.name,
-                                                    initialMeasurements:
-                                                        decoded,
-                                                    profileId: p.id,
-                                                  );
-                                              context.push(
-                                                '/studio/measurements',
-                                              );
-                                            },
-                                      child: const Text('Use'),
+                                    title: Text(d.title),
+                                    subtitle: Text(d.templateId),
+                                    trailing: const Icon(
+                                      Icons.arrow_forward_ios,
+                                      size: 14,
                                     ),
+                                    onTap: () {
+                                      ref
+                                          .read(studioSessionProvider.notifier)
+                                          .loadFromDraft(
+                                            d,
+                                            customerName: cust.name,
+                                          );
+                                      context.push('/studio/canvas');
+                                    },
                                   ),
-                                );
-                              },
-                            ),
-                          ],
-                        ],
-                      ),
-                loading: () => const LinearProgressIndicator(),
-                error: (e, _) =>
-                    const Text('Could not load measurement profiles.'),
-              ),
-              const SizedBox(height: TmSpace.lg),
-              Text('Past Drafts', style: context.tmText.titleLarge),
-              const SizedBox(height: TmSpace.xs),
-              draftsAsync.when(
-                data: (drafts) => drafts.isEmpty
-                    ? Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(TmSpace.md),
-                          child: Text(
-                            'No drafts linked to this customer yet.',
-                            style: TextStyle(color: c.inkSecondary),
+                                ),
+                            ],
                           ),
-                        ),
-                      )
-                    : Column(
-                        children: [
-                          for (final d in drafts)
-                            Card(
-                              margin: const EdgeInsets.only(bottom: TmSpace.xs),
-                              child: ListTile(
-                                leading: Icon(
-                                  Icons.architecture_outlined,
-                                  color: c.primary,
-                                ),
-                                title: Text(d.title),
-                                subtitle: Text(d.templateId),
-                                trailing: const Icon(
-                                  Icons.arrow_forward_ios,
-                                  size: 14,
-                                ),
-                                onTap: () {
-                                  ref
-                                      .read(studioSessionProvider.notifier)
-                                      .loadFromDraft(
-                                        d,
-                                        customerName: cust.name,
-                                      );
-                                  context.push('/studio/canvas');
-                                },
-                              ),
-                            ),
-                        ],
-                      ),
-                loading: () => const LinearProgressIndicator(),
-                error: (e, _) => const Text('Could not load past drafts.'),
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) => const Text('Could not load past drafts.'),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },

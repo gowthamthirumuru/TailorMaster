@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pattern_core/pattern_core.dart';
 
+import '../../core/responsive/breakpoints.dart';
 import '../../core/state/app_settings_provider.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
@@ -30,11 +31,7 @@ class OutputHubScreen extends ConsumerWidget {
         final session = ref.watch(studioSessionProvider);
         final allSteps = generateMarkingSteps(doc, unit: unit);
         final doneCount = allSteps
-            .where(
-              (s) => session.completedMarkingSteps.contains(
-                '${s.pieceId}:${s.stepNumber}',
-              ),
-            )
+            .where((s) => session.completedMarkingSteps.contains(s.key))
             .length;
 
         final armholeMm = doc.computedMetricsMm['totalArmholeArc'] ?? 0;
@@ -64,7 +61,9 @@ class OutputHubScreen extends ConsumerWidget {
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+              constraints: BoxConstraints(
+                maxWidth: context.sizeClass.usesSplitPane ? 1020 : 720,
+              ),
               child: ListView(
                 padding: const EdgeInsets.all(TmSpace.md),
                 children: [
@@ -115,68 +114,90 @@ class OutputHubScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: TmSpace.xs),
-                  _OutputOptionCard(
-                    number: '01',
-                    title: 'Step-by-Step Marking Guide',
-                    subtitle: doneCount > 0
-                        ? 'Zero-hardware chalk transfer · $doneCount / ${allSteps.length} steps done'
-                        : 'Transfer directly onto cloth or paper with tape & chalk — no printer needed.',
-                    icon: Icons.edit_note_rounded,
-                    badgeLabel: preferred == PreferredCutMode.guide
-                        ? 'PREFERRED · READY'
-                        : 'READY',
-                    isLive: true,
-                    onTap: () => context.push('/outputs/$draftId/guide'),
-                  ),
-                  const SizedBox(height: TmSpace.xs),
-                  _OutputOptionCard(
-                    number: '02',
-                    title: 'Tiled A4 / A3 PDF (100% Scale)',
-                    subtitle:
-                        'Printable sheets with tape-registration marks & 2" × 2" ruler check.',
-                    icon: Icons.picture_as_pdf_outlined,
-                    badgeLabel: preferred == PreferredCutMode.pdfTiled
-                        ? 'PREFERRED · READY'
-                        : 'READY',
-                    isLive: true,
-                    onTap: () => context.push('/outputs/$draftId/pdf'),
-                  ),
-                  const SizedBox(height: TmSpace.xs),
-                  _OutputOptionCard(
-                    number: '03',
-                    title: 'A0 / 24" Roll Wide-Format PDF',
-                    subtitle:
-                        'Nested single-sheet copy-shop layout with fabric meterage estimate.',
-                    icon: Icons.view_quilt_outlined,
-                    badgeLabel: 'READY',
-                    isLive: true,
-                    onTap: () => context.push('/outputs/$draftId/roll'),
-                  ),
-                  const SizedBox(height: TmSpace.xs),
-                  _OutputOptionCard(
-                    number: '04',
-                    title: 'Projector Cutting Mode',
-                    subtitle:
-                        '4-corner keystone calibration, wake-lock & dark/light/neon palettes.',
-                    icon: Icons.videocam_outlined,
-                    badgeLabel: preferred == PreferredCutMode.projector
-                        ? 'PREFERRED · READY'
-                        : 'READY',
-                    isLive: true,
-                    onTap: () => context.push('/outputs/$draftId/projector'),
-                  ),
-                  const SizedBox(height: TmSpace.xs),
-                  _OutputOptionCard(
-                    number: '05',
-                    title: 'Plotter & Laser Exports (.plt, .dxf, .svg)',
-                    subtitle:
-                        'ASTM D6673 layered CAD files ready for industrial cutters.',
-                    icon: Icons.precision_manufacturing_outlined,
-                    badgeLabel: preferred == PreferredCutMode.plotter
-                        ? 'PREFERRED · READY'
-                        : 'READY',
-                    isLive: true,
-                    onTap: () => context.push('/outputs/$draftId/vector'),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cards = [
+                        _OutputOptionCard(
+                          number: '01',
+                          title: 'Step-by-Step Marking Guide',
+                          subtitle: doneCount > 0
+                              ? 'Zero-hardware chalk transfer · $doneCount / ${allSteps.length} steps done'
+                              : 'Transfer directly onto cloth or paper with tape & chalk — no printer needed.',
+                          icon: Icons.edit_note_rounded,
+                          badgeLabel: preferred == PreferredCutMode.guide
+                              ? 'PREFERRED · READY'
+                              : 'READY',
+                          isLive: true,
+                          onTap: () => context.push('/outputs/$draftId/guide'),
+                        ),
+                        _OutputOptionCard(
+                          number: '02',
+                          title: 'Tiled A4 / A3 PDF (100% Scale)',
+                          subtitle:
+                              'Printable sheets with tape-registration marks & 2" × 2" ruler check.',
+                          icon: Icons.picture_as_pdf_outlined,
+                          badgeLabel: preferred == PreferredCutMode.pdfTiled
+                              ? 'PREFERRED · READY'
+                              : 'READY',
+                          isLive: true,
+                          onTap: () => context.push('/outputs/$draftId/pdf'),
+                        ),
+                        _OutputOptionCard(
+                          number: '03',
+                          title: 'A0 / 24" Roll Wide-Format PDF',
+                          subtitle:
+                              'Nested single-sheet copy-shop layout with fabric meterage estimate.',
+                          icon: Icons.view_quilt_outlined,
+                          badgeLabel: 'READY',
+                          isLive: true,
+                          onTap: () => context.push('/outputs/$draftId/roll'),
+                        ),
+                        _OutputOptionCard(
+                          number: '04',
+                          title: 'Projector Cutting Mode',
+                          subtitle:
+                              '4-corner keystone calibration, wake-lock & dark/light/neon palettes.',
+                          icon: Icons.videocam_outlined,
+                          badgeLabel: preferred == PreferredCutMode.projector
+                              ? 'PREFERRED · READY'
+                              : 'READY',
+                          isLive: true,
+                          onTap: () =>
+                              context.push('/outputs/$draftId/projector'),
+                        ),
+                        _OutputOptionCard(
+                          number: '05',
+                          title: 'Plotter & Laser Exports (.plt, .dxf, .svg)',
+                          subtitle:
+                              'ASTM D6673 layered CAD files ready for industrial cutters.',
+                          icon: Icons.precision_manufacturing_outlined,
+                          badgeLabel: preferred == PreferredCutMode.plotter
+                              ? 'PREFERRED · READY'
+                              : 'READY',
+                          isLive: true,
+                          onTap: () => context.push('/outputs/$draftId/vector'),
+                        ),
+                      ];
+                      if (constraints.maxWidth >= 720) {
+                        final cardW = (constraints.maxWidth - TmSpace.sm) / 2;
+                        return Wrap(
+                          spacing: TmSpace.sm,
+                          runSpacing: TmSpace.sm,
+                          children: [
+                            for (final card in cards)
+                              SizedBox(width: cardW, child: card),
+                          ],
+                        );
+                      }
+                      return Column(
+                        children: [
+                          for (var i = 0; i < cards.length; i++) ...[
+                            if (i > 0) const SizedBox(height: TmSpace.xs),
+                            cards[i],
+                          ],
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: TmSpace.lg),
                   TmButton(

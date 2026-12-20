@@ -39,6 +39,13 @@ export 'src/drafting/marking_guide_generator.dart';
 export 'src/drafting/necks/neck_shapes.dart';
 export 'src/drafting/sleeves/sleeve_base.dart';
 
+// Dedicated Blueprint Marking Engine
+export 'src/marking/curve_plotter.dart';
+export 'src/marking/geometry_extractors.dart';
+export 'src/marking/marking_engine.dart';
+export 'src/marking/marking_models.dart';
+export 'src/marking/piece_marking_builders.dart';
+
 // Exporters & layout planners
 export 'src/export/dxf_exporter.dart';
 export 'src/export/fabric_nester.dart';

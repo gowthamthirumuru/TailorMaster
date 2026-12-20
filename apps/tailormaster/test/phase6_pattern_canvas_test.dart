@@ -84,4 +84,42 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Full Screen hides chrome and Exit Full Screen restores it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: StudioThemeId.royalGold.toThemeData(),
+          home: const PatternCanvasScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Full Screen'), findsOneWidget);
+    expect(find.text('Marking Guide'), findsOneWidget);
+    expect(find.text('Customize Drafting'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Full Screen'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Exit Full Screen'), findsOneWidget);
+    expect(find.text('Marking Guide'), findsNothing);
+    expect(find.text('Customize Drafting'), findsNothing);
+    expect(find.byType(AppBar), findsNothing);
+
+    await tester.tap(find.byTooltip('Exit Full Screen'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Full Screen'), findsOneWidget);
+    expect(find.text('Marking Guide'), findsOneWidget);
+    expect(find.text('Customize Drafting'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

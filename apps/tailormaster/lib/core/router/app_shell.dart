@@ -23,7 +23,9 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final useRail = context.sizeClass.usesRail;
+    final sizeClass = context.sizeClass;
+    final useRail = sizeClass.usesRail;
+    final extendedRail = sizeClass.isLargeDesktop;
     final destinations = [
       (
         label: l10n.navHome,
@@ -55,10 +57,31 @@ class AppShell extends StatelessWidget {
                   child: NavigationRail(
                     selectedIndex: navigationShell.currentIndex,
                     onDestinationSelected: _onTap,
-                    labelType: NavigationRailLabelType.all,
-                    leading: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: TmSpace.sm),
-                      child: Icon(Icons.design_services_outlined, size: 28),
+                    extended: extendedRail,
+                    labelType: extendedRail
+                        ? NavigationRailLabelType.none
+                        : NavigationRailLabelType.all,
+                    leading: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: TmSpace.sm),
+                      child: extendedRail
+                          ? const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.design_services_outlined, size: 24),
+                                SizedBox(width: 8),
+                                Text(
+                                  'TailorMaster',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : const Icon(
+                              Icons.design_services_outlined,
+                              size: 28,
+                            ),
                     ),
                     destinations: [
                       for (final d in destinations)

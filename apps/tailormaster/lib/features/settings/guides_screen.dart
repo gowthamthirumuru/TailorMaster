@@ -112,12 +112,17 @@ class _GuidesScreenState extends State<GuidesScreen> {
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            _buildMeasureTab(context),
-            _buildTapePdfTab(context),
-            _buildMuslinTab(context, c),
-          ],
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880),
+            child: TabBarView(
+              children: [
+                _buildMeasureTab(context),
+                _buildTapePdfTab(context),
+                _buildMuslinTab(context, c),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -293,36 +293,43 @@ class _BodyTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: TmSpace.md),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: TmSpace.sm,
-            crossAxisSpacing: TmSpace.sm,
-            childAspectRatio: 0.96,
-          ),
-          itemBuilder: (context, idx) {
-            final item = items[idx];
-            return TmStyleCard(
-              title: item.title,
-              badges: item.badges,
-              isSelected: session.family == item.family,
-              disabled: !item.ready,
-              preview: CustomPaint(
-                size: const Size(110, 96),
-                painter: TechnicalSketchPainter(
-                  side: SketchViewSide.front,
-                  family: item.family,
-                  opening: session.opening,
-                  hasPatti: session.hasPatti,
-                  sleeveStyle: session.sleeveStyle,
-                  neckStyle: session.frontNeckStyle,
-                  strokeColor: c.primary,
-                ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cols = constraints.maxWidth >= 780
+                ? 4
+                : (constraints.maxWidth >= 520 ? 3 : 2);
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisSpacing: TmSpace.sm,
+                crossAxisSpacing: TmSpace.sm,
+                childAspectRatio: 0.96,
               ),
-              onTap: () => notifier.updateStyle(family: item.family),
+              itemBuilder: (context, idx) {
+                final item = items[idx];
+                return TmStyleCard(
+                  title: item.title,
+                  badges: item.badges,
+                  isSelected: session.family == item.family,
+                  disabled: !item.ready,
+                  preview: CustomPaint(
+                    size: const Size(110, 96),
+                    painter: TechnicalSketchPainter(
+                      side: SketchViewSide.front,
+                      family: item.family,
+                      opening: session.opening,
+                      hasPatti: session.hasPatti,
+                      sleeveStyle: session.sleeveStyle,
+                      neckStyle: session.frontNeckStyle,
+                      strokeColor: c.primary,
+                    ),
+                  ),
+                  onTap: () => notifier.updateStyle(family: item.family),
+                );
+              },
             );
           },
         ),
@@ -350,39 +357,46 @@ class _SleeveTab extends StatelessWidget {
         .where((s) => search.isEmpty || s.label.toLowerCase().contains(search))
         .toList();
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(TmSpace.md),
-      itemCount: list.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: TmSpace.sm,
-        crossAxisSpacing: TmSpace.sm,
-        childAspectRatio: 0.96,
-      ),
-      itemBuilder: (context, i) {
-        final s = list[i];
-        return TmStyleCard(
-          title: s.label,
-          badges: [
-            s.defaultLengthIn == null
-                ? 'Custom'
-                : '${s.defaultLengthIn!.toStringAsFixed(1)}"',
-          ],
-          isSelected: session.sleeveStyle == s,
-          preview: CustomPaint(
-            size: const Size(110, 96),
-            painter: TechnicalSketchPainter(
-              side: SketchViewSide.front,
-              family: session.family,
-              opening: session.opening,
-              hasPatti: session.hasPatti,
-              sleeveStyle: s,
-              neckStyle: session.frontNeckStyle,
-              strokeColor: c.primary,
-              highlightSleeveOnly: true,
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 780
+            ? 4
+            : (constraints.maxWidth >= 520 ? 3 : 2);
+        return GridView.builder(
+          padding: const EdgeInsets.all(TmSpace.md),
+          itemCount: list.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: TmSpace.sm,
+            crossAxisSpacing: TmSpace.sm,
+            childAspectRatio: 0.96,
           ),
-          onTap: () => notifier.updateStyle(sleeveStyle: s),
+          itemBuilder: (context, i) {
+            final s = list[i];
+            return TmStyleCard(
+              title: s.label,
+              badges: [
+                s.defaultLengthIn == null
+                    ? 'Custom'
+                    : '${s.defaultLengthIn!.toStringAsFixed(1)}"',
+              ],
+              isSelected: session.sleeveStyle == s,
+              preview: CustomPaint(
+                size: const Size(110, 96),
+                painter: TechnicalSketchPainter(
+                  side: SketchViewSide.front,
+                  family: session.family,
+                  opening: session.opening,
+                  hasPatti: session.hasPatti,
+                  sleeveStyle: s,
+                  neckStyle: session.frontNeckStyle,
+                  strokeColor: c.primary,
+                  highlightSleeveOnly: true,
+                ),
+              ),
+              onTap: () => notifier.updateStyle(sleeveStyle: s),
+            );
+          },
         );
       },
     );
@@ -410,37 +424,44 @@ class _NeckTab extends StatelessWidget {
         .toList();
     final selected = isFront ? session.frontNeckStyle : session.backNeckStyle;
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(TmSpace.md),
-      itemCount: list.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: TmSpace.sm,
-        crossAxisSpacing: TmSpace.sm,
-        childAspectRatio: 0.96,
-      ),
-      itemBuilder: (context, i) {
-        final n = list[i];
-        return TmStyleCard(
-          title: n.label,
-          badges: [isFront ? 'Front' : 'Back'],
-          isSelected: selected == n,
-          preview: CustomPaint(
-            size: const Size(110, 96),
-            painter: TechnicalSketchPainter(
-              side: isFront ? SketchViewSide.front : SketchViewSide.back,
-              family: session.family,
-              opening: session.opening,
-              hasPatti: session.hasPatti,
-              sleeveStyle: session.sleeveStyle,
-              neckStyle: n,
-              strokeColor: c.primary,
-              highlightNeckOnly: true,
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 780
+            ? 4
+            : (constraints.maxWidth >= 520 ? 3 : 2);
+        return GridView.builder(
+          padding: const EdgeInsets.all(TmSpace.md),
+          itemCount: list.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: TmSpace.sm,
+            crossAxisSpacing: TmSpace.sm,
+            childAspectRatio: 0.96,
           ),
-          onTap: () => isFront
-              ? notifier.updateStyle(frontNeckStyle: n)
-              : notifier.updateStyle(backNeckStyle: n),
+          itemBuilder: (context, i) {
+            final n = list[i];
+            return TmStyleCard(
+              title: n.label,
+              badges: [isFront ? 'Front' : 'Back'],
+              isSelected: selected == n,
+              preview: CustomPaint(
+                size: const Size(110, 96),
+                painter: TechnicalSketchPainter(
+                  side: isFront ? SketchViewSide.front : SketchViewSide.back,
+                  family: session.family,
+                  opening: session.opening,
+                  hasPatti: session.hasPatti,
+                  sleeveStyle: session.sleeveStyle,
+                  neckStyle: n,
+                  strokeColor: c.primary,
+                  highlightNeckOnly: true,
+                ),
+              ),
+              onTap: () => isFront
+                  ? notifier.updateStyle(frontNeckStyle: n)
+                  : notifier.updateStyle(backNeckStyle: n),
+            );
+          },
         );
       },
     );

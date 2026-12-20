@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pattern_core/pattern_core.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -8,12 +9,12 @@ import '../../../core/state/app_settings_provider.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../studio/state/studio_session_provider.dart';
-import '../../studio/step5_pattern_canvas/pattern_painter.dart';
 import '../output_draft_gate.dart';
+import 'marking_diagram_painter.dart';
 
-/// Output #1 — Interactive zero-hardware step-by-step chalk-marking guide.
-/// Focuses one pattern piece at a time with highlighted anchors/lines,
-/// persisted completion checkmarks, wake-lock toggle, and easy-stitching order.
+/// Output #1 — Progressive, interactive Blueprint Marking Guide powered by
+/// [MarkingEngine] (`18–24` optimal steps grouped by corner with exact ruler
+/// offset dot tables, true 45° corner diagonals, zoom/pan & Full Screen mode).
 class MarkingGuideScreen extends ConsumerStatefulWidget {
   const MarkingGuideScreen({super.key, required this.draftId});
 
@@ -24,16 +25,41 @@ class MarkingGuideScreen extends ConsumerStatefulWidget {
 }
 
 class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
+  final TransformationController _tx = TransformationController();
   String? _selectedPieceId;
   int _stepIndex = 0;
   bool _keepAwake = false;
+  bool _isFullscreen = false;
+  bool _showPreview = false;
+  bool _showStitch = false;
+  MarkingPrecision _precision = MarkingPrecision.standard;
+  final Set<String> _checkedDots = <String>{};
 
   @override
   void dispose() {
+    if (_isFullscreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     if (_keepAwake) {
       _setWakelock(false);
     }
+    _tx.dispose();
     super.dispose();
+  }
+
+  void _resetZoom() {
+    _tx.value = Matrix4.identity();
+  }
+
+  void _toggleFullscreen() {
+    final next = !_isFullscreen;
+    setState(() {
+      _isFullscreen = next;
+      _tx.value = Matrix4.identity();
+    });
+    SystemChrome.setEnabledSystemUIMode(
+      next ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
   }
 
   Future<void> _setWakelock(bool enable) async {
@@ -103,8 +129,6 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
     );
   }
 
-  String _stepKey(MarkingStep s) => '${s.pieceId}:${s.stepNumber}';
-
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(appSettingsProvider).displayUnit;
@@ -116,9 +140,15 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
       screenTitle: 'Marking Guide',
       builder: (context, doc, _) {
         final session = ref.watch(studioSessionProvider);
-        final allSteps = generateMarkingSteps(doc, unit: unit);
-        final pieces = doc.pieces;
-        if (pieces.isEmpty || allSteps.isEmpty) {
+        final plan = const MarkingEngine().generate(
+          doc,
+          unit: unit,
+          precision: _precision,
+        );
+        final piecePlans = plan.pieces;
+        final allSteps = plan.allSteps;
+
+        if (piecePlans.isEmpty || allSteps.isEmpty) {
           return Scaffold(
             appBar: AppBar(title: const Text('Marking Guide')),
             body: const Center(child: Text('No pattern pieces available.')),
@@ -127,108 +157,187 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
 
         final activePieceId =
             (_selectedPieceId != null &&
-                pieces.any((p) => p.id == _selectedPieceId))
+                piecePlans.any((p) => p.pieceId == _selectedPieceId))
             ? _selectedPieceId!
-            : pieces.first.id;
-        final activePieceIdx = pieces.indexWhere((p) => p.id == activePieceId);
-        final activePiece = pieces[activePieceIdx];
-        final pieceSteps = markingStepsForPiece(allSteps, activePieceId);
+            : piecePlans.first.pieceId;
+        final activePieceIdx = piecePlans.indexWhere(
+          (p) => p.pieceId == activePieceId,
+        );
+        final piecePlan = piecePlans[activePieceIdx];
+        final piece = doc.pieceById(activePieceId)!;
+        final pieceSteps = piecePlan.steps;
         final safeStepIdx = _stepIndex.clamp(0, pieceSteps.length - 1);
         final step = pieceSteps[safeStepIdx];
-        final currentKey = _stepKey(step);
+        final currentKey = step.key;
         final isDone = session.completedMarkingSteps.contains(currentKey);
 
         final totalDone = allSteps
-            .where((s) => session.completedMarkingSteps.contains(_stepKey(s)))
+            .where((s) => session.completedMarkingSteps.contains(s.key))
             .length;
         final progress = totalDone / allSteps.length;
 
+        void goTo(String pieceId, int idx) {
+          _resetZoom();
+          setState(() {
+            _selectedPieceId = pieceId;
+            _stepIndex = idx;
+          });
+        }
+
         void goPrev() {
           if (safeStepIdx > 0) {
-            setState(() => _stepIndex = safeStepIdx - 1);
+            goTo(activePieceId, safeStepIdx - 1);
           } else if (activePieceIdx > 0) {
-            final prevPiece = pieces[activePieceIdx - 1];
-            final prevSteps = markingStepsForPiece(allSteps, prevPiece.id);
-            setState(() {
-              _selectedPieceId = prevPiece.id;
-              _stepIndex = (prevSteps.length - 1).clamp(0, prevSteps.length);
-            });
+            final prev = piecePlans[activePieceIdx - 1];
+            goTo(prev.pieceId, prev.steps.length - 1);
           }
         }
 
         void goNext() {
           if (safeStepIdx < pieceSteps.length - 1) {
-            setState(() => _stepIndex = safeStepIdx + 1);
-          } else if (activePieceIdx < pieces.length - 1) {
-            final nextPiece = pieces[activePieceIdx + 1];
-            setState(() {
-              _selectedPieceId = nextPiece.id;
-              _stepIndex = 0;
-            });
+            goTo(activePieceId, safeStepIdx + 1);
+          } else if (activePieceIdx < piecePlans.length - 1) {
+            final next = piecePlans[activePieceIdx + 1];
+            goTo(next.pieceId, 0);
           }
         }
 
         final canPrev = safeStepIdx > 0 || activePieceIdx > 0;
         final canNext =
             safeStepIdx < pieceSteps.length - 1 ||
-            activePieceIdx < pieces.length - 1;
+            activePieceIdx < piecePlans.length - 1;
 
         final diagramCard = Card(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
+              // Compact diagram header with Preview, Stitch, Fit & Full Screen
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: TmSpace.sm,
-                  vertical: 6,
+                  horizontal: TmSpace.xs,
+                  vertical: 4,
                 ),
                 color: c.surfaceMuted,
                 child: Row(
                   children: [
-                    Icon(Icons.crop_free_rounded, size: 16, color: c.primary),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        '${activePiece.name} · ${activePiece.cutInstruction}',
+                        '${piece.name} · ${piece.cutInstruction}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.tmText.labelMedium?.copyWith(
                           color: c.inkPrimary,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    Text(
-                      activePiece.grainType == GrainType.crossBias45
-                          ? '45° BIAS'
-                          : 'STRAIGHT',
-                      style: context.tmText.labelSmall?.copyWith(
-                        color: c.accentText,
-                        fontWeight: FontWeight.w700,
+                    _MiniToggleChip(
+                      label: 'Preview',
+                      selected: _showPreview,
+                      onTap: () => setState(() => _showPreview = !_showPreview),
+                    ),
+                    const SizedBox(width: 4),
+                    _MiniToggleChip(
+                      label: 'Stitch',
+                      selected: _showStitch,
+                      onTap: () => setState(() => _showStitch = !_showStitch),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Reset Zoom',
+                      onPressed: _resetZoom,
+                      icon: const Icon(Icons.fit_screen_outlined, size: 18),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: _isFullscreen
+                          ? 'Exit Full Screen'
+                          : 'Full Screen',
+                      onPressed: _toggleFullscreen,
+                      icon: Icon(
+                        _isFullscreen
+                            ? Icons.fullscreen_exit_rounded
+                            : Icons.fullscreen_rounded,
+                        size: 20,
                       ),
                     ),
                   ],
                 ),
               ),
               Expanded(
-                child: Container(
-                  width: double.infinity,
-                  color: c.canvas,
-                  padding: const EdgeInsets.all(TmSpace.sm),
-                  child: CustomPaint(
-                    painter: PatternPainter(
-                      document: doc,
-                      unit: unit,
-                      mode: PatternRenderMode.markingFocus,
-                      focusPieceId: activePiece.id,
-                      highlightPath: step.highlightPath,
-                      highlightPoint: step.highlightPoint,
-                      highlightLabel: step.targetAnchor ?? step.referenceAnchor,
-                      accentColor: c.accent,
-                      worldPaddingMm: 45,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Container(
+                        color: Colors.white,
+                        child: InteractiveViewer(
+                          transformationController: _tx,
+                          minScale: 0.8,
+                          maxScale: 5.0,
+                          boundaryMargin: const EdgeInsets.all(64),
+                          child: CustomPaint(
+                            size: Size.infinite,
+                            painter: MarkingDiagramPainter(
+                              piece: piece,
+                              piecePlan: piecePlan,
+                              step: step,
+                              unit: unit,
+                              checkedDotIds: _checkedDots,
+                              showPreviewOutline: _showPreview,
+                              showStitchLine: _showStitch,
+                              accentColor: c.accent,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    // Subtle dot-color legend inside diagram corner
+                    if (step.curvePoints.isNotEmpty ||
+                        step.diagonalGuide != null)
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            borderRadius: TmRadius.pillAll,
+                            border: Border.all(color: c.borderSubtle),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (step.curvePoints.any((d) => !d.isSecondary))
+                                const _ColorLegend(
+                                  color: Color(0xFF059669),
+                                  label: 'Dots',
+                                ),
+                              if (step.curvePoints.any(
+                                (d) => d.isSecondary,
+                              )) ...[
+                                const SizedBox(width: 8),
+                                const _ColorLegend(
+                                  color: Color(0xFF0284C7),
+                                  label: 'Back',
+                                ),
+                              ],
+                              if (step.diagonalGuide != null) ...[
+                                const SizedBox(width: 8),
+                                const _ColorLegend(
+                                  color: Color(0xFFDB2777),
+                                  label: '45°',
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -245,6 +354,7 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Step number, action badge, primary dimension & start anchor
                     Wrap(
                       spacing: TmSpace.xs,
                       runSpacing: 6,
@@ -288,6 +398,25 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                               ),
                             ),
                           ),
+                        if (step.startFromText != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.surfaceMuted,
+                              borderRadius: TmRadius.pillAll,
+                              border: Border.all(color: c.borderSubtle),
+                            ),
+                            child: Text(
+                              'FROM: ${step.startFromText!}',
+                              style: context.tmText.labelSmall?.copyWith(
+                                color: c.inkSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: TmSpace.sm),
@@ -297,14 +426,302 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                         color: c.inkPrimary,
                       ),
                     ),
-                    const SizedBox(height: TmSpace.xs),
+                    const SizedBox(height: 6),
                     Text(
                       step.instruction,
-                      style: context.tmText.bodyLarge?.copyWith(
+                      style: context.tmText.bodyMedium?.copyWith(
                         color: c.inkPrimary,
                         height: 1.4,
                       ),
                     ),
+                    if (step.allowanceNote != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        step.allowanceNote!,
+                        style: context.tmText.labelSmall?.copyWith(
+                          color: c.inkSecondary,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+
+                    // Grouped scannable measurement rows
+                    if (step.measureRows.isNotEmpty) ...[
+                      const SizedBox(height: TmSpace.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: TmSpace.sm,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surfaceMuted,
+                          borderRadius: TmRadius.inputAll,
+                          border: Border.all(color: c.borderSubtle),
+                        ),
+                        child: Column(
+                          children: [
+                            for (final row in step.measureRows)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            row.label,
+                                            style: context.tmText.labelMedium
+                                                ?.copyWith(
+                                                  color: c.inkPrimary,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                          Text(
+                                            row.direction,
+                                            style: context.tmText.labelSmall
+                                                ?.copyWith(
+                                                  color: c.inkSecondary,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      row.valueText,
+                                      style: context.tmText.labelLarge
+                                          ?.copyWith(
+                                            fontFamily: 'JetBrainsMono',
+                                            color: c.primary,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // Highlighted 45° Corner Diagonal guide card
+                    if (step.diagonalGuide case final diag?) ...[
+                      const SizedBox(height: TmSpace.sm),
+                      Container(
+                        padding: const EdgeInsets.all(TmSpace.sm),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFDF2F8),
+                          borderRadius: TmRadius.inputAll,
+                          border: Border.all(
+                            color: const Color(
+                              0xFFDB2777,
+                            ).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.north_east_rounded,
+                              size: 18,
+                              color: Color(0xFFDB2777),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '45° Diagonal from ${diag.cornerLabel}: measure '
+                                '${formatMeasurement(diag.distanceMm, unit, fractionDigits: 2)} diagonally to hit the curve.',
+                                style: context.tmText.bodySmall?.copyWith(
+                                  color: const Color(0xFF831843),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // Interactive check-off Curve Dot Table
+                    if (step.curvePoints.isNotEmpty) ...[
+                      const SizedBox(height: TmSpace.sm),
+                      Text(
+                        'Tap each dot after marking it with chalk (${step.curvePoints.first.refAxisLabel})',
+                        style: context.tmText.labelSmall?.copyWith(
+                          color: c.inkSecondary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: c.borderSubtle),
+                          borderRadius: TmRadius.inputAll,
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < step.curvePoints.length; i++)
+                              () {
+                                final dot = step.curvePoints[i];
+                                final checked = _checkedDots.contains(dot.id);
+                                final dotColor = dot.isSecondary
+                                    ? const Color(0xFF0284C7)
+                                    : const Color(0xFF059669);
+                                return InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      if (checked) {
+                                        _checkedDots.remove(dot.id);
+                                      } else {
+                                        _checkedDots.add(dot.id);
+                                      }
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: checked
+                                          ? c.success.withValues(alpha: 0.08)
+                                          : (i.isEven
+                                                ? Colors.transparent
+                                                : c.surfaceMuted.withValues(
+                                                    alpha: 0.5,
+                                                  )),
+                                      border: i == step.curvePoints.length - 1
+                                          ? null
+                                          : Border(
+                                              bottom: BorderSide(
+                                                color: c.borderSubtle,
+                                              ),
+                                            ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 24,
+                                          height: 24,
+                                          decoration: BoxDecoration(
+                                            shape: dot.isCornerVertex
+                                                ? BoxShape.rectangle
+                                                : BoxShape.circle,
+                                            borderRadius: dot.isCornerVertex
+                                                ? BorderRadius.circular(4)
+                                                : null,
+                                            color: checked
+                                                ? c.success
+                                                : dotColor,
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            checked ? '✓' : dot.tag,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              fontFamily: 'JetBrainsMono',
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            dot.isCornerVertex
+                                                ? '${dot.alongLabel}  (Corner!)'
+                                                : dot.alongLabel,
+                                            style: context.tmText.bodySmall
+                                                ?.copyWith(
+                                                  fontFamily: 'JetBrainsMono',
+                                                  color: c.inkPrimary,
+                                                  fontWeight: FontWeight.w600,
+                                                  decoration: checked
+                                                      ? TextDecoration
+                                                            .lineThrough
+                                                      : null,
+                                                ),
+                                          ),
+                                        ),
+                                        Text(
+                                          dot.offsetLabel,
+                                          style: context.tmText.bodySmall
+                                              ?.copyWith(
+                                                fontFamily: 'JetBrainsMono',
+                                                color: dotColor,
+                                                fontWeight: FontWeight.w800,
+                                                decoration: checked
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }(),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // Final tape verification checklist on Verify & Cut step
+                    if (step.verifyChecks.isNotEmpty) ...[
+                      const SizedBox(height: TmSpace.sm),
+                      Container(
+                        padding: const EdgeInsets.all(TmSpace.sm),
+                        decoration: BoxDecoration(
+                          color: c.success.withValues(alpha: 0.08),
+                          borderRadius: TmRadius.inputAll,
+                          border: Border.all(
+                            color: c.success.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Verify With Tape Before Cutting',
+                              style: context.tmText.labelMedium?.copyWith(
+                                color: c.success,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            for (final check in step.verifyChecks)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2.5,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        check.note == null
+                                            ? check.label
+                                            : '${check.label} · ${check.note}',
+                                        style: context.tmText.bodySmall
+                                            ?.copyWith(color: c.inkPrimary),
+                                      ),
+                                    ),
+                                    Text(
+                                      check.valueText,
+                                      style: context.tmText.bodySmall?.copyWith(
+                                        fontFamily: 'JetBrainsMono',
+                                        color: c.inkPrimary,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+
                     if (step.tip != null) ...[
                       const SizedBox(height: TmSpace.sm),
                       TmBanner(
@@ -315,7 +732,9 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                     ],
                     const SizedBox(height: TmSpace.md),
                     TmButton(
-                      label: isDone ? 'Marked Done' : 'Mark Done',
+                      label: isDone
+                          ? 'Marked Done'
+                          : (canNext ? 'Mark Done & Next' : 'Mark Done'),
                       icon: isDone
                           ? Icons.check_circle_rounded
                           : Icons.check_circle_outline_rounded,
@@ -324,9 +743,15 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                           : TmButtonVariant.primary,
                       fullWidth: true,
                       onPressed: () {
-                        ref
-                            .read(studioSessionProvider.notifier)
-                            .toggleMarkingStep(currentKey);
+                        final notifier = ref.read(
+                          studioSessionProvider.notifier,
+                        );
+                        if (isDone) {
+                          notifier.toggleMarkingStep(currentKey);
+                        } else {
+                          notifier.toggleMarkingStep(currentKey);
+                          if (canNext) goNext();
+                        }
                       },
                     ),
                   ],
@@ -347,19 +772,17 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
           padding: const EdgeInsets.symmetric(horizontal: TmSpace.md),
           child: Row(
             children: [
-              for (final p in pieces) ...[
+              for (final pp in piecePlans) ...[
                 Builder(
                   builder: (context) {
-                    final pSteps = markingStepsForPiece(allSteps, p.id);
-                    final pDone = pSteps
+                    final pDone = pp.steps
                         .where(
-                          (s) => session.completedMarkingSteps.contains(
-                            _stepKey(s),
-                          ),
+                          (s) => session.completedMarkingSteps.contains(s.key),
                         )
                         .length;
-                    final selected = p.id == activePieceId;
-                    final allDone = pSteps.isNotEmpty && pDone == pSteps.length;
+                    final selected = pp.pieceId == activePieceId;
+                    final allDone =
+                        pp.steps.isNotEmpty && pDone == pp.steps.length;
                     return Padding(
                       padding: const EdgeInsets.only(right: TmSpace.xs),
                       child: ChoiceChip(
@@ -371,13 +794,10 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                                 color: c.success,
                               )
                             : null,
-                        label: Text('${p.name} ($pDone/${pSteps.length})'),
-                        onSelected: (_) {
-                          setState(() {
-                            _selectedPieceId = p.id;
-                            _stepIndex = 0;
-                          });
-                        },
+                        label: Text(
+                          '${pp.pieceName} ($pDone/${pp.steps.length})',
+                        ),
+                        onSelected: (_) => goTo(pp.pieceId, 0),
                       ),
                     );
                   },
@@ -387,172 +807,287 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
           ),
         );
 
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Marking Guide'),
-            actions: [
-              IconButton(
-                tooltip: unit == DisplayUnit.inches
-                    ? 'Switch to cm'
-                    : 'Switch to inches',
-                onPressed: () {
-                  final next = unit == DisplayUnit.inches
-                      ? DisplayUnit.centimeters
-                      : DisplayUnit.inches;
-                  ref.read(appSettingsProvider.notifier).setDisplayUnit(next);
-                },
-                icon: Text(
-                  unit == DisplayUnit.inches ? 'in' : 'cm',
-                  style: context.tmText.labelLarge?.copyWith(
-                    fontFamily: 'JetBrainsMono',
-                    color: c.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: _keepAwake ? 'Allow Screen Sleep' : 'Keep Screen On',
-                onPressed: _toggleKeepAwake,
-                icon: Icon(
-                  _keepAwake ? Icons.light_mode : Icons.light_mode_outlined,
-                  color: _keepAwake ? c.accent : null,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Stitching Order',
-                onPressed: _showStitchingOrderSheet,
-                icon: const Icon(Icons.checklist_rounded),
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              // Progress bar header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TmSpace.md,
-                  TmSpace.xs,
-                  TmSpace.md,
-                  TmSpace.xs,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: TmRadius.pillAll,
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 7,
-                          backgroundColor: c.surfaceMuted,
-                          color: progress >= 1.0 ? c.success : c.accent,
+        return PopScope(
+          canPop: !_isFullscreen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _isFullscreen) _toggleFullscreen();
+          },
+          child: Scaffold(
+            appBar: _isFullscreen
+                ? null
+                : AppBar(
+                    title: const Text('Marking Guide'),
+                    actions: [
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _precision = _precision == MarkingPrecision.standard
+                                ? MarkingPrecision.high
+                                : MarkingPrecision.standard;
+                          });
+                        },
+                        child: Text(
+                          _precision == MarkingPrecision.standard
+                              ? 'Std'
+                              : 'Hi',
+                          style: context.tmText.labelMedium?.copyWith(
+                            fontFamily: 'JetBrainsMono',
+                            color: _precision == MarkingPrecision.high
+                                ? c.accentText
+                                : c.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: TmSpace.sm),
-                    Text(
-                      '$totalDone / ${allSteps.length}',
-                      style: context.tmText.labelMedium?.copyWith(
-                        fontFamily: 'JetBrainsMono',
-                        color: c.inkPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (totalDone > 0) ...[
-                      const SizedBox(width: 4),
                       IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Reset Progress',
-                        onPressed: () => ref
-                            .read(studioSessionProvider.notifier)
-                            .resetMarkingProgress(),
-                        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                        tooltip: unit == DisplayUnit.inches
+                            ? 'Switch to cm'
+                            : 'Switch to inches',
+                        onPressed: () {
+                          final next = unit == DisplayUnit.inches
+                              ? DisplayUnit.centimeters
+                              : DisplayUnit.inches;
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .setDisplayUnit(next);
+                        },
+                        icon: Text(
+                          unit == DisplayUnit.inches ? 'in' : 'cm',
+                          style: context.tmText.labelLarge?.copyWith(
+                            fontFamily: 'JetBrainsMono',
+                            color: c.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: _keepAwake
+                            ? 'Allow Screen Sleep'
+                            : 'Keep Screen On',
+                        onPressed: _toggleKeepAwake,
+                        icon: Icon(
+                          _keepAwake
+                              ? Icons.light_mode
+                              : Icons.light_mode_outlined,
+                          color: _keepAwake ? c.accent : null,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Stitching Order',
+                        onPressed: _showStitchingOrderSheet,
+                        icon: const Icon(Icons.checklist_rounded),
                       ),
                     ],
-                  ],
-                ),
-              ),
-              pieceTabs,
-              const SizedBox(height: TmSpace.xs),
-              Expanded(
-                child: split
-                    ? Padding(
+                  ),
+            body: _isFullscreen
+                ? SafeArea(child: diagramCard)
+                : Column(
+                    children: [
+                      // Progress bar header
+                      Padding(
                         padding: const EdgeInsets.fromLTRB(
                           TmSpace.md,
-                          0,
+                          TmSpace.xs,
                           TmSpace.md,
-                          TmSpace.sm,
+                          TmSpace.xs,
                         ),
                         child: Row(
                           children: [
-                            Expanded(flex: 6, child: diagramCard),
-                            const SizedBox(width: TmSpace.md),
                             Expanded(
-                              flex: 5,
-                              child: SingleChildScrollView(
-                                child: instructionContent,
+                              child: ClipRRect(
+                                borderRadius: TmRadius.pillAll,
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 7,
+                                  backgroundColor: c.surfaceMuted,
+                                  color: progress >= 1.0 ? c.success : c.accent,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: TmSpace.sm),
+                            Text(
+                              '$totalDone / ${allSteps.length}',
+                              style: context.tmText.labelMedium?.copyWith(
+                                fontFamily: 'JetBrainsMono',
+                                color: c.inkPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (totalDone > 0) ...[
+                              const SizedBox(width: 4),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Reset Progress',
+                                onPressed: () {
+                                  setState(() => _checkedDots.clear());
+                                  ref
+                                      .read(studioSessionProvider.notifier)
+                                      .resetMarkingProgress();
+                                },
+                                icon: const Icon(
+                                  Icons.restart_alt_rounded,
+                                  size: 18,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(
-                          TmSpace.md,
-                          0,
-                          TmSpace.md,
-                          TmSpace.sm,
-                        ),
+                      ),
+                      pieceTabs,
+                      const SizedBox(height: TmSpace.xs),
+                      Expanded(
+                        child: split
+                            ? Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  TmSpace.md,
+                                  0,
+                                  TmSpace.md,
+                                  TmSpace.sm,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(flex: 6, child: diagramCard),
+                                    const SizedBox(width: TmSpace.md),
+                                    Expanded(
+                                      flex: 5,
+                                      child: SingleChildScrollView(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 24,
+                                        ),
+                                        child: instructionContent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : ListView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  TmSpace.md,
+                                  0,
+                                  TmSpace.md,
+                                  24,
+                                ),
+                                children: [
+                                  SizedBox(height: 310, child: diagramCard),
+                                  const SizedBox(height: TmSpace.sm),
+                                  instructionContent,
+                                ],
+                              ),
+                      ),
+                    ],
+                  ),
+            bottomNavigationBar: _isFullscreen
+                ? null
+                : SafeArea(
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(
+                        TmSpace.md,
+                        TmSpace.xs,
+                        TmSpace.md,
+                        TmSpace.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        border: Border(top: BorderSide(color: c.borderSubtle)),
+                      ),
+                      child: Row(
                         children: [
-                          SizedBox(height: 230, child: diagramCard),
-                          const SizedBox(height: TmSpace.sm),
-                          instructionContent,
+                          Expanded(
+                            child: TmButton(
+                              label: 'Prev',
+                              icon: Icons.arrow_back_rounded,
+                              variant: TmButtonVariant.secondary,
+                              fullWidth: true,
+                              onPressed: canPrev ? goPrev : null,
+                            ),
+                          ),
+                          const SizedBox(width: TmSpace.sm),
+                          Expanded(
+                            child: TmButton(
+                              label: canNext ? 'Next' : 'Finish',
+                              trailingIcon: canNext
+                                  ? Icons.arrow_forward_rounded
+                                  : Icons.check_rounded,
+                              fullWidth: true,
+                              onPressed: canNext
+                                  ? goNext
+                                  : () => Navigator.of(context).maybePop(),
+                            ),
+                          ),
                         ],
                       ),
-              ),
-            ],
-          ),
-          bottomNavigationBar: SafeArea(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(
-                TmSpace.md,
-                TmSpace.xs,
-                TmSpace.md,
-                TmSpace.sm,
-              ),
-              decoration: BoxDecoration(
-                color: c.surface,
-                border: Border(top: BorderSide(color: c.borderSubtle)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TmButton(
-                      label: 'Prev',
-                      icon: Icons.arrow_back_rounded,
-                      variant: TmButtonVariant.secondary,
-                      fullWidth: true,
-                      onPressed: canPrev ? goPrev : null,
                     ),
                   ),
-                  const SizedBox(width: TmSpace.sm),
-                  Expanded(
-                    child: TmButton(
-                      label: canNext ? 'Next' : 'Finish',
-                      trailingIcon: canNext
-                          ? Icons.arrow_forward_rounded
-                          : Icons.check_rounded,
-                      fullWidth: true,
-                      onPressed: canNext
-                          ? goNext
-                          : () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         );
       },
+    );
+  }
+}
+
+class _MiniToggleChip extends StatelessWidget {
+  const _MiniToggleChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.tmColors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: TmRadius.pillAll,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? c.selectedTint : c.surface,
+          borderRadius: TmRadius.pillAll,
+          border: Border.all(color: selected ? c.primary : c.borderSubtle),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? c.primary : c.inkSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorLegend extends StatelessWidget {
+  const _ColorLegend({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF334155),
+          ),
+        ),
+      ],
     );
   }
 }

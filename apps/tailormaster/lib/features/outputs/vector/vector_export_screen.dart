@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pattern_core/pattern_core.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/responsive/breakpoints.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/export_helpers.dart';
 import '../../../core/widgets/widgets.dart';
@@ -115,7 +116,9 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
           appBar: AppBar(title: const Text('Plotter & Laser Exports')),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+              constraints: BoxConstraints(
+                maxWidth: context.sizeClass.usesSplitPane ? 1080 : 720,
+              ),
               child: ListView(
                 padding: const EdgeInsets.all(TmSpace.md),
                 children: [

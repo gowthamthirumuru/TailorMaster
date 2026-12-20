@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/responsive/breakpoints.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
 import '../state/studio_session_provider.dart';
@@ -174,184 +175,203 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
       ],
     );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Style Preview')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TmSpace.md,
-              TmSpace.sm,
-              TmSpace.md,
-              0,
-            ),
-            child: SegmentedButton<_PreviewMode>(
-              segments: const [
-                ButtonSegment(value: _PreviewMode.both, label: Text('Both')),
-                ButtonSegment(value: _PreviewMode.front, label: Text('Front')),
-                ButtonSegment(value: _PreviewMode.back, label: Text('Back')),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (s) => setState(() => _mode = s.first),
-            ),
+    final split = context.sizeClass.usesSplitPane;
+    final previewPane = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            TmSpace.md,
+            TmSpace.sm,
+            TmSpace.md,
+            0,
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(TmSpace.md),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(TmSpace.md),
-                  child: switch (_mode) {
-                    _PreviewMode.both => Row(
-                      children: [
-                        Expanded(child: sketchFor(SketchViewSide.front)),
-                        Expanded(child: sketchFor(SketchViewSide.back)),
-                      ],
-                    ),
-                    _PreviewMode.front => sketchFor(SketchViewSide.front),
-                    _PreviewMode.back => sketchFor(SketchViewSide.back),
-                  },
-                ),
+          child: SegmentedButton<_PreviewMode>(
+            segments: const [
+              ButtonSegment(value: _PreviewMode.both, label: Text('Both')),
+              ButtonSegment(value: _PreviewMode.front, label: Text('Front')),
+              ButtonSegment(value: _PreviewMode.back, label: Text('Back')),
+            ],
+            selected: {_mode},
+            onSelectionChanged: (s) => setState(() => _mode = s.first),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(TmSpace.md),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(TmSpace.md),
+                child: switch (_mode) {
+                  _PreviewMode.both => Row(
+                    children: [
+                      Expanded(child: sketchFor(SketchViewSide.front)),
+                      Expanded(child: sketchFor(SketchViewSide.back)),
+                    ],
+                  ),
+                  _PreviewMode.front => sketchFor(SketchViewSide.front),
+                  _PreviewMode.back => sketchFor(SketchViewSide.back),
+                },
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(
-              TmSpace.md,
-              TmSpace.sm,
-              TmSpace.md,
-              TmSpace.md,
-            ),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border(top: BorderSide(color: c.borderSubtle)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        ),
+      ],
+    );
+
+    final controlsPane = Container(
+      padding: const EdgeInsets.fromLTRB(
+        TmSpace.md,
+        TmSpace.sm,
+        TmSpace.md,
+        TmSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: split
+            ? Border(left: BorderSide(color: c.borderSubtle))
+            : Border(top: BorderSide(color: c.borderSubtle)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Text('Fabric & Color', style: context.tmText.titleMedium),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: () {
-                          notifier.clearPreviewFill();
-                          setState(() {
-                            _decodedFabric = null;
-                            _loadedPath = null;
-                          });
-                        },
-                        icon: const Icon(Icons.layers_clear_outlined, size: 16),
-                        label: const Text('Clear'),
-                      ),
-                    ],
-                  ),
-                  SizedBox(
-                    height: 46,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final sw in FabricSwatchId.values)
-                          Padding(
-                            padding: const EdgeInsets.only(right: TmSpace.xs),
-                            child: _SwatchTile(
-                              swatch: sw,
-                              selected: swatch == sw,
-                              onTap: () => notifier.setPreviewSwatch(sw.name),
-                            ),
-                          ),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _pickFabricPhoto(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_outlined, size: 16),
-                          label: const Text('Photo'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: TmSpace.xs),
-                  Row(
-                    children: [
-                      const SizedBox(width: 44, child: Text('Hue')),
-                      Expanded(
-                        child: Slider(
-                          value: _hue,
-                          max: 360,
-                          activeColor: HSLColor.fromAHSL(
-                            1,
-                            _hue,
-                            0.75,
-                            0.5,
-                          ).toColor(),
-                          onChanged: (v) {
-                            setState(() => _hue = v);
-                            _applyHsl();
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      const SizedBox(width: 44, child: Text('Tint')),
-                      Expanded(
-                        child: Slider(
-                          value: _lightness,
-                          min: 0.25,
-                          max: 0.90,
-                          onChanged: (v) {
-                            setState(() => _lightness = v);
-                            _applyHsl();
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (swatch != null || _decodedFabric != null)
-                    Row(
-                      children: [
-                        const SizedBox(width: 44, child: Text('Scale')),
-                        Expanded(
-                          child: Slider(
-                            value: session.fabricTileScale,
-                            min: 0.4,
-                            max: 2.5,
-                            onChanged: notifier.setFabricTileScale,
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: TmSpace.xs),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TmButton(
-                          label: 'Edit Style',
-                          variant: TmButtonVariant.secondary,
-                          onPressed: () => context.pop(),
-                        ),
-                      ),
-                      const SizedBox(width: TmSpace.sm),
-                      Expanded(
-                        flex: 2,
-                        child: TmButton(
-                          label: 'Next: Customer',
-                          trailingIcon: Icons.arrow_forward,
-                          fullWidth: true,
-                          onPressed: () => context.push('/studio/customer'),
-                        ),
-                      ),
-                    ],
+                  Text('Fabric & Color', style: context.tmText.titleMedium),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () {
+                      notifier.clearPreviewFill();
+                      setState(() {
+                        _decodedFabric = null;
+                        _loadedPath = null;
+                      });
+                    },
+                    icon: const Icon(Icons.layers_clear_outlined, size: 16),
+                    label: const Text('Clear'),
                   ),
                 ],
               ),
-            ),
+              SizedBox(
+                height: 46,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final sw in FabricSwatchId.values)
+                      Padding(
+                        padding: const EdgeInsets.only(right: TmSpace.xs),
+                        child: _SwatchTile(
+                          swatch: sw,
+                          selected: swatch == sw,
+                          onTap: () => notifier.setPreviewSwatch(sw.name),
+                        ),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () => _pickFabricPhoto(ImageSource.gallery),
+                      icon: const Icon(Icons.photo_outlined, size: 16),
+                      label: const Text('Photo'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TmSpace.xs),
+              Row(
+                children: [
+                  const SizedBox(width: 44, child: Text('Hue')),
+                  Expanded(
+                    child: Slider(
+                      value: _hue,
+                      max: 360,
+                      activeColor: HSLColor.fromAHSL(
+                        1,
+                        _hue,
+                        0.75,
+                        0.5,
+                      ).toColor(),
+                      onChanged: (v) {
+                        setState(() => _hue = v);
+                        _applyHsl();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  const SizedBox(width: 44, child: Text('Tint')),
+                  Expanded(
+                    child: Slider(
+                      value: _lightness,
+                      min: 0.25,
+                      max: 0.90,
+                      onChanged: (v) {
+                        setState(() => _lightness = v);
+                        _applyHsl();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              if (swatch != null || _decodedFabric != null)
+                Row(
+                  children: [
+                    const SizedBox(width: 44, child: Text('Scale')),
+                    Expanded(
+                      child: Slider(
+                        value: session.fabricTileScale,
+                        min: 0.4,
+                        max: 2.5,
+                        onChanged: notifier.setFabricTileScale,
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: TmSpace.xs),
+              Row(
+                children: [
+                  Expanded(
+                    child: TmButton(
+                      label: 'Edit Style',
+                      variant: TmButtonVariant.secondary,
+                      onPressed: () => context.pop(),
+                    ),
+                  ),
+                  const SizedBox(width: TmSpace.sm),
+                  Expanded(
+                    flex: 2,
+                    child: TmButton(
+                      label: 'Next: Customer',
+                      trailingIcon: Icons.arrow_forward,
+                      fullWidth: true,
+                      onPressed: () => context.push('/studio/customer'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Style Preview')),
+      body: split
+          ? Row(
+              children: [
+                Expanded(child: previewPane),
+                SizedBox(width: 380, child: controlsPane),
+              ],
+            )
+          : Column(
+              children: [
+                Expanded(child: previewPane),
+                controlsPane,
+              ],
+            ),
     );
   }
 }

@@ -11,6 +11,7 @@ Future<T?> showTmBottomSheet<T>({
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: 640),
     backgroundColor: context.tmColors.surface,
     shape: RoundedRectangleBorder(borderRadius: TmRadius.sheetTop),
     builder: (ctx) => SafeArea(

@@ -151,197 +151,211 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(TmSpace.md),
-        children: [
-          Text(l10n.settingsUnitsSection, style: context.tmText.titleMedium),
-          const SizedBox(height: TmSpace.xs),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  title: Text(l10n.settingsUnitLabel),
-                  trailing: SegmentedButton<DisplayUnit>(
-                    segments: const [
-                      ButtonSegment(
-                        value: DisplayUnit.inches,
-                        label: Text('in'),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.all(TmSpace.md),
+            children: [
+              Text(
+                l10n.settingsUnitsSection,
+                style: context.tmText.titleMedium,
+              ),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(l10n.settingsUnitLabel),
+                      trailing: SegmentedButton<DisplayUnit>(
+                        segments: const [
+                          ButtonSegment(
+                            value: DisplayUnit.inches,
+                            label: Text('in'),
+                          ),
+                          ButtonSegment(
+                            value: DisplayUnit.centimeters,
+                            label: Text('cm'),
+                          ),
+                        ],
+                        selected: {settings.displayUnit},
+                        onSelectionChanged: (s) =>
+                            notifier.setDisplayUnit(s.first),
                       ),
-                      ButtonSegment(
-                        value: DisplayUnit.centimeters,
-                        label: Text('cm'),
-                      ),
-                    ],
-                    selected: {settings.displayUnit},
-                    onSelectionChanged: (s) => notifier.setDisplayUnit(s.first),
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: Text(l10n.settingsSideSeamLabel),
-                  trailing: SegmentedButton<double>(
-                    segments: const [
-                      ButtonSegment(value: 1.5, label: Text('1.5"')),
-                      ButtonSegment(value: 2.0, label: Text('2.0"')),
-                    ],
-                    selected: {settings.defaultSideSeamIn},
-                    onSelectionChanged: (s) =>
-                        notifier.setDefaultSideSeamIn(s.first),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: TmSpace.lg),
-          Text(
-            l10n.settingsAppearanceSection,
-            style: context.tmText.titleMedium,
-          ),
-          const SizedBox(height: TmSpace.xs),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(TmSpace.sm),
-              child: Wrap(
-                spacing: TmSpace.xs,
-                runSpacing: TmSpace.xs,
-                children: [
-                  for (final theme in StudioThemeId.values)
-                    _ThemeSwatchChip(
-                      theme: theme,
-                      selected: settings.themeId == theme,
-                      onTap: () => notifier.setTheme(theme),
                     ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: TmSpace.lg),
-          Text('Printer Calibration', style: context.tmText.titleMedium),
-          const SizedBox(height: TmSpace.xs),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.straighten_rounded, color: c.primary),
-              title: const Text('Print Calibration Ruler Only'),
-              subtitle: const Text(
-                '1-page A4 sheet with 2"×2", 5×5 cm squares & steel-ruler strip.',
-              ),
-              trailing: const Icon(Icons.print_outlined),
-              onTap: () async {
-                try {
-                  await Printing.layoutPdf(
-                    name: 'TailorMaster_Calibration_A4.pdf',
-                    onLayout: (_) => generateCalibrationRulerPdf(),
-                  );
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Could not open calibration print: $e'),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(l10n.settingsSideSeamLabel),
+                      trailing: SegmentedButton<double>(
+                        segments: const [
+                          ButtonSegment(value: 1.5, label: Text('1.5"')),
+                          ButtonSegment(value: 2.0, label: Text('2.0"')),
+                        ],
+                        selected: {settings.defaultSideSeamIn},
+                        onSelectionChanged: (s) =>
+                            notifier.setDefaultSideSeamIn(s.first),
                       ),
-                    );
-                  }
-                }
-              },
-            ),
-          ),
-          const SizedBox(height: TmSpace.lg),
-          Text('Data Backup & Restore', style: context.tmText.titleMedium),
-          const SizedBox(height: TmSpace.xs),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.archive_outlined, color: c.primary),
-                  title: const Text('Export Local Backup (.zip)'),
-                  subtitle: const Text(
-                    'Saves customers, profiles, drafts & history with CRC check.',
-                  ),
-                  trailing: _backupBusy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.share_outlined),
-                  onTap: _backupBusy ? null : _exportBackup,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.unarchive_outlined, color: c.primary),
-                  title: const Text('Restore Backup (.zip)'),
-                  subtitle: const Text(
-                    'Validates checksum & restores atomically (rolls back on error).',
-                  ),
-                  trailing: const Icon(Icons.folder_open_outlined),
-                  onTap: _backupBusy ? null : _restoreBackup,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: TmSpace.lg),
-          Text('Help & Fit Validation', style: context.tmText.titleMedium),
-          const SizedBox(height: TmSpace.xs),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.menu_book_outlined, color: c.primary),
-              title: const Text('Guides & Muslin Fit Checklist'),
-              subtitle: const Text(
-                'How to measure, how to tape PDFs & sizes 30–46 muslin QA.',
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push('/guides'),
-            ),
-          ),
-          const SizedBox(height: TmSpace.lg),
-          TmButton(
-            label: l10n.settingsOnboardingReplay,
-            variant: TmButtonVariant.secondary,
-            icon: Icons.replay,
-            fullWidth: true,
-            onPressed: () async {
-              await notifier.resetOnboarding();
-              if (context.mounted) context.go('/onboarding');
-            },
-          ),
-          const SizedBox(height: TmSpace.lg),
-          Text(l10n.settingsAboutSection, style: context.tmText.titleMedium),
-          const SizedBox(height: TmSpace.xs),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  title: Text(l10n.appTitle),
-                  subtitle: Text(
-                    l10n.appTagline,
-                    style: TextStyle(color: c.inkSecondary),
-                  ),
-                  trailing: Text(
-                    '${l10n.settingsVersionLabel} 1.0.0',
-                    style: tmMetricStyle(
-                      color: c.inkMuted,
-                      fontSize: 12,
-                      mono: true,
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TmSpace.lg),
+              Text(
+                l10n.settingsAppearanceSection,
+                style: context.tmText.titleMedium,
+              ),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(TmSpace.sm),
+                  child: Wrap(
+                    spacing: TmSpace.xs,
+                    runSpacing: TmSpace.xs,
+                    children: [
+                      for (final theme in StudioThemeId.values)
+                        _ThemeSwatchChip(
+                          theme: theme,
+                          selected: settings.themeId == theme,
+                          onTap: () => notifier.setTheme(theme),
+                        ),
+                    ],
                   ),
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(
-                    Icons.privacy_tip_outlined,
-                    size: 20,
-                    color: c.success,
+              ),
+              const SizedBox(height: TmSpace.lg),
+              Text('Printer Calibration', style: context.tmText.titleMedium),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: ListTile(
+                  leading: Icon(Icons.straighten_rounded, color: c.primary),
+                  title: const Text('Print Calibration Ruler Only'),
+                  subtitle: const Text(
+                    '1-page A4 sheet with 2"×2", 5×5 cm squares & steel-ruler strip.',
                   ),
-                  title: const Text('Offline-First Privacy'),
-                  subtitle: Text(
-                    'All customer records and measurements stay locally on this '
-                    'device in V1. Camera/storage are accessed only on your action.',
-                    style: TextStyle(color: c.inkSecondary, fontSize: 12.5),
-                  ),
+                  trailing: const Icon(Icons.print_outlined),
+                  onTap: () async {
+                    try {
+                      await Printing.layoutPdf(
+                        name: 'TailorMaster_Calibration_A4.pdf',
+                        onLayout: (_) => generateCalibrationRulerPdf(),
+                      );
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Could not open calibration print: $e',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: TmSpace.lg),
+              Text('Data Backup & Restore', style: context.tmText.titleMedium),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(Icons.archive_outlined, color: c.primary),
+                      title: const Text('Export Local Backup (.zip)'),
+                      subtitle: const Text(
+                        'Saves customers, profiles, drafts & history with CRC check.',
+                      ),
+                      trailing: _backupBusy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.share_outlined),
+                      onTap: _backupBusy ? null : _exportBackup,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Icons.unarchive_outlined, color: c.primary),
+                      title: const Text('Restore Backup (.zip)'),
+                      subtitle: const Text(
+                        'Validates checksum & restores atomically (rolls back on error).',
+                      ),
+                      trailing: const Icon(Icons.folder_open_outlined),
+                      onTap: _backupBusy ? null : _restoreBackup,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TmSpace.lg),
+              Text('Help & Fit Validation', style: context.tmText.titleMedium),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: ListTile(
+                  leading: Icon(Icons.menu_book_outlined, color: c.primary),
+                  title: const Text('Guides & Muslin Fit Checklist'),
+                  subtitle: const Text(
+                    'How to measure, how to tape PDFs & sizes 30–46 muslin QA.',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/guides'),
+                ),
+              ),
+              const SizedBox(height: TmSpace.lg),
+              TmButton(
+                label: l10n.settingsOnboardingReplay,
+                variant: TmButtonVariant.secondary,
+                icon: Icons.replay,
+                fullWidth: true,
+                onPressed: () async {
+                  await notifier.resetOnboarding();
+                  if (context.mounted) context.go('/onboarding');
+                },
+              ),
+              const SizedBox(height: TmSpace.lg),
+              Text(
+                l10n.settingsAboutSection,
+                style: context.tmText.titleMedium,
+              ),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(l10n.appTitle),
+                      subtitle: Text(
+                        l10n.appTagline,
+                        style: TextStyle(color: c.inkSecondary),
+                      ),
+                      trailing: Text(
+                        '${l10n.settingsVersionLabel} 1.0.0',
+                        style: tmMetricStyle(
+                          color: c.inkMuted,
+                          fontSize: 12,
+                          mono: true,
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(
+                        Icons.privacy_tip_outlined,
+                        size: 20,
+                        color: c.success,
+                      ),
+                      title: const Text('Offline-First Privacy'),
+                      subtitle: Text(
+                        'All customer records and measurements stay locally on this '
+                        'device in V1. Camera/storage are accessed only on your action.',
+                        style: TextStyle(color: c.inkSecondary, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

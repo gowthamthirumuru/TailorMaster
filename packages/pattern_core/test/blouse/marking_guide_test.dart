@@ -38,8 +38,8 @@ void main() {
       }
 
       // Check inches vs centimeters formatting differs in instructions.
-      final backLenIn = markingStepsForPiece(stepsIn, 'back')[1].instruction;
-      final backLenCm = markingStepsForPiece(stepsCm, 'back')[1].instruction;
+      final backLenIn = markingStepsForPiece(stepsIn, 'back').first.instruction;
+      final backLenCm = markingStepsForPiece(stepsCm, 'back').first.instruction;
       expect(backLenIn, contains(' in'));
       expect(backLenCm, contains(' cm'));
     });

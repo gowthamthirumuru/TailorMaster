@@ -28,7 +28,7 @@ void main() {
       );
       final steps = generateMarkingSteps(doc);
       final frontDartStep = steps.firstWhere(
-        (s) => s.pieceId == 'front' && s.stepNumber == 4,
+        (s) => s.stableId == 'front:v2:darts_apex',
       );
       expect(frontDartStep.title, contains('4 Front Darts'));
       expect(frontDartStep.instruction, contains('Side-Seam dart'));

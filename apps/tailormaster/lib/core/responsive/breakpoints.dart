@@ -14,8 +14,16 @@ enum ScreenSizeClass {
   /// 13" tablets & desktop cutting stations (`>= 1200dp`).
   large;
 
-  bool get usesRail => this == expanded || this == large;
+  bool get usesRail => this != compact;
   bool get usesSplitPane => this == expanded || this == large;
+  bool get isLargeDesktop => this == large;
+}
+
+/// Recommended card-grid column count for library & hub screens at [width].
+int responsiveGridColumns(double width, {int maxColumns = 3}) {
+  if (width >= 1080) return maxColumns;
+  if (width >= 620) return maxColumns < 2 ? maxColumns : 2;
+  return 1;
 }
 
 ScreenSizeClass screenSizeClassForWidth(double width) {

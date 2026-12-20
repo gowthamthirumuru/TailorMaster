@@ -76,6 +76,13 @@ void main() {
           find.widgetWithIcon(IconButton, Icons.restart_alt_rounded),
         );
         expect(resetBtn.onPressed, isNull);
+
+        // Open new Measurements verification sheet and confirm key metrics & pieces
+        await tester.tap(find.byTooltip('View Measurements'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pattern Measurements'), findsOneWidget);
+        expect(find.text('Key Fit Metrics'), findsOneWidget);
+        expect(find.text('Pieces & Side Lengths'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

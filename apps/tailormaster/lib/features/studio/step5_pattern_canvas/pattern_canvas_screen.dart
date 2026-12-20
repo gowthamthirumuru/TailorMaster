@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pattern_core/pattern_core.dart';
@@ -27,6 +28,7 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
   final TransformationController _tx = TransformationController();
   PatternLayerVisibility _layers = const PatternLayerVisibility();
   String? _selectedPieceId;
+  bool _isFullscreen = false;
   double _zoom = 1.0;
   double _panX = 0.0;
   double _panY = 0.0;
@@ -53,10 +55,24 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
 
   @override
   void dispose() {
+    if (_isFullscreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     _tx
       ..removeListener(_onTransformChanged)
       ..dispose();
     super.dispose();
+  }
+
+  void _toggleFullscreen() {
+    final next = !_isFullscreen;
+    setState(() {
+      _isFullscreen = next;
+      _tx.value = Matrix4.identity();
+    });
+    SystemChrome.setEnabledSystemUIMode(
+      next ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
   }
 
   void _fitView() {
@@ -182,37 +198,43 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
 
     final canvasArea = Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TmSpace.md,
-            TmSpace.xs,
-            TmSpace.md,
-            TmSpace.xs,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TmFitBadge(
-                  status: doc.hasErrors
-                      ? TmFitStatus.mismatch
-                      : (doc.hasWarnings
-                            ? TmFitStatus.warning
-                            : TmFitStatus.optimal),
-                  label:
-                      'Armhole ${formatMeasurement(armholeMm, unit, fractionDigits: 1)} ↔ '
-                      'Cap ${formatMeasurement(capMm, unit, fractionDigits: 1)} '
-                      '(+${formatMeasurement(easeMm, unit, fractionDigits: 2)})',
+        if (!_isFullscreen)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              TmSpace.md,
+              TmSpace.xs,
+              TmSpace.md,
+              TmSpace.xs,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TmFitBadge(
+                    status: doc.hasErrors
+                        ? TmFitStatus.mismatch
+                        : (doc.hasWarnings
+                              ? TmFitStatus.warning
+                              : TmFitStatus.optimal),
+                    label:
+                        'Armhole ${formatMeasurement(armholeMm, unit, fractionDigits: 1)} ↔ '
+                        'Cap ${formatMeasurement(capMm, unit, fractionDigits: 1)} '
+                        '(+${formatMeasurement(easeMm, unit, fractionDigits: 2)})',
+                  ),
                 ),
-              ),
-              const SizedBox(width: TmSpace.xs),
-              IconButton(
-                tooltip: 'Fit View',
-                onPressed: _fitView,
-                icon: const Icon(Icons.fit_screen_outlined, size: 20),
-              ),
-            ],
+                const SizedBox(width: TmSpace.xs),
+                IconButton(
+                  tooltip: 'Fit View',
+                  onPressed: _fitView,
+                  icon: const Icon(Icons.fit_screen_outlined, size: 20),
+                ),
+                IconButton(
+                  tooltip: 'Full Screen',
+                  onPressed: _toggleFullscreen,
+                  icon: const Icon(Icons.fullscreen_rounded, size: 22),
+                ),
+              ],
+            ),
           ),
-        ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -292,10 +314,49 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
                       ),
                     ],
                   ),
+                  if (_isFullscreen)
+                    Positioned(
+                      right: 12,
+                      top: 32,
+                      child: Material(
+                        color: c.surface.withValues(alpha: 0.92),
+                        elevation: 3,
+                        borderRadius: TmRadius.pillAll,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Fit View',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: _fitView,
+                              icon: const Icon(
+                                Icons.fit_screen_outlined,
+                                size: 20,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Layers',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: _showLayersSheet,
+                              icon: const Icon(Icons.layers_outlined, size: 20),
+                            ),
+                            IconButton(
+                              tooltip: 'Exit Full Screen',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: _toggleFullscreen,
+                              icon: const Icon(
+                                Icons.fullscreen_exit_rounded,
+                                size: 22,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (selectedPiece != null)
                     Positioned(
                       left: 36,
-                      right: 12,
+                      right: _isFullscreen ? 148 : 12,
                       top: 32,
                       child: Card(
                         elevation: 2,
@@ -337,150 +398,168 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
           ),
         ),
         // Action strip — Output #1 Marking Guide & Output Hub
-        Container(
-          padding: const EdgeInsets.fromLTRB(TmSpace.sm, 6, TmSpace.sm, 4),
-          color: c.surface,
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  onPressed: () =>
-                      context.push('/outputs/${session.draftId}/guide'),
-                  icon: const Icon(Icons.edit_note_rounded, size: 18),
-                  label: const Text(
-                    'Marking Guide',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              const SizedBox(width: TmSpace.xs),
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  onPressed: () => context.push('/outputs/${session.draftId}'),
-                  icon: const Icon(Icons.output_rounded, size: 18),
-                  label: const Text(
-                    'Export / Cut',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        // Legend strip
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: TmSpace.md,
-            vertical: 6,
-          ),
-          color: c.surfaceMuted,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              _LegendDot(color: TmCadColors.cutLine, label: 'Cut'),
-              SizedBox(width: TmSpace.sm),
-              _LegendDot(color: TmCadColors.stitchLine, label: 'Stitch'),
-              SizedBox(width: TmSpace.sm),
-              _LegendDot(color: TmCadColors.foldLine, label: 'Fold'),
-              SizedBox(width: TmSpace.sm),
-              _LegendDot(color: TmCadColors.dartLine, label: 'Dart'),
-            ],
-          ),
-        ),
-      ],
-    );
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          session.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Undo',
-            onPressed: session.canUndo ? notifier.undo : null,
-            icon: const Icon(Icons.undo),
-          ),
-          IconButton(
-            tooltip: 'Redo',
-            onPressed: session.canRedo ? notifier.redo : null,
-            icon: const Icon(Icons.redo),
-          ),
-          IconButton(
-            tooltip: 'Layers',
-            onPressed: _showLayersSheet,
-            icon: const Icon(Icons.layers_outlined),
-          ),
-          IconButton(
-            tooltip: 'Save Draft',
-            onPressed: () async {
-              await notifier.saveDraft();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Pattern draft saved offline.')),
-                );
-              }
-            },
-            icon: const Icon(Icons.save_outlined),
-          ),
-        ],
-      ),
-      body: split
-          ? Row(
+        if (!_isFullscreen)
+          Container(
+            padding: const EdgeInsets.fromLTRB(TmSpace.sm, 6, TmSpace.sm, 4),
+            color: c.surface,
+            child: Row(
               children: [
-                const SizedBox(width: 380, child: CustomizationPanel()),
-                const VerticalDivider(width: 1),
-                Expanded(child: canvasArea),
-              ],
-            )
-          : Stack(
-              children: [
-                Positioned.fill(bottom: 112, child: canvasArea),
-                DraggableScrollableSheet(
-                  initialChildSize: 0.16,
-                  minChildSize: 0.16,
-                  maxChildSize: 0.72,
-                  snap: true,
-                  builder: (ctx, scrollCtrl) => Container(
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: TmRadius.sheetTop,
-                      boxShadow: TmElevation.modal,
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: TmSpace.xs),
-                        Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: c.borderSubtle,
-                            borderRadius: TmRadius.pillAll,
-                          ),
-                        ),
-                        Expanded(
-                          child: CustomizationPanel(
-                            scrollController: scrollCtrl,
-                          ),
-                        ),
-                      ],
+                    onPressed: () =>
+                        context.push('/outputs/${session.draftId}/guide'),
+                    icon: const Icon(Icons.edit_note_rounded, size: 18),
+                    label: const Text(
+                      'Marking Guide',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: TmSpace.xs),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    onPressed: () =>
+                        context.push('/outputs/${session.draftId}'),
+                    icon: const Icon(Icons.output_rounded, size: 18),
+                    label: const Text(
+                      'Export / Cut',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
               ],
             ),
+          ),
+        // Legend strip
+        if (!_isFullscreen)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: TmSpace.md,
+              vertical: 6,
+            ),
+            color: c.surfaceMuted,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                _LegendDot(color: TmCadColors.cutLine, label: 'Cut'),
+                SizedBox(width: TmSpace.sm),
+                _LegendDot(color: TmCadColors.stitchLine, label: 'Stitch'),
+                SizedBox(width: TmSpace.sm),
+                _LegendDot(color: TmCadColors.foldLine, label: 'Fold'),
+                SizedBox(width: TmSpace.sm),
+                _LegendDot(color: TmCadColors.dartLine, label: 'Dart'),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    return PopScope(
+      canPop: !_isFullscreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isFullscreen) _toggleFullscreen();
+      },
+      child: Scaffold(
+        appBar: _isFullscreen
+            ? null
+            : AppBar(
+                title: Text(
+                  session.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                actions: [
+                  IconButton(
+                    tooltip: 'Undo',
+                    onPressed: session.canUndo ? notifier.undo : null,
+                    icon: const Icon(Icons.undo),
+                  ),
+                  IconButton(
+                    tooltip: 'Redo',
+                    onPressed: session.canRedo ? notifier.redo : null,
+                    icon: const Icon(Icons.redo),
+                  ),
+                  IconButton(
+                    tooltip: 'Layers',
+                    onPressed: _showLayersSheet,
+                    icon: const Icon(Icons.layers_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Save Draft',
+                    onPressed: () async {
+                      await notifier.saveDraft();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Pattern draft saved offline.'),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.save_outlined),
+                  ),
+                ],
+              ),
+        body: _isFullscreen
+            ? SafeArea(child: canvasArea)
+            : (split
+                  ? Row(
+                      children: [
+                        SizedBox(
+                          width: context.sizeClass.isLargeDesktop ? 400 : 360,
+                          child: const CustomizationPanel(),
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: canvasArea),
+                      ],
+                    )
+                  : Stack(
+                      children: [
+                        Positioned.fill(bottom: 112, child: canvasArea),
+                        DraggableScrollableSheet(
+                          initialChildSize: 0.16,
+                          minChildSize: 0.16,
+                          maxChildSize: 0.72,
+                          snap: true,
+                          builder: (ctx, scrollCtrl) => Container(
+                            decoration: BoxDecoration(
+                              color: c.surface,
+                              borderRadius: TmRadius.sheetTop,
+                              boxShadow: TmElevation.modal,
+                            ),
+                            child: Column(
+                              children: [
+                                const SizedBox(height: TmSpace.xs),
+                                Container(
+                                  width: 36,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: c.borderSubtle,
+                                    borderRadius: TmRadius.pillAll,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: CustomizationPanel(
+                                    scrollController: scrollCtrl,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    )),
+      ),
     );
   }
 }

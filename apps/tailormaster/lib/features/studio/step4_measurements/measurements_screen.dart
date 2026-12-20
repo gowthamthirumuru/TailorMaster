@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pattern_core/pattern_core.dart';
 
+import '../../../core/responsive/breakpoints.dart';
 import '../../../core/state/app_settings_provider.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
@@ -265,157 +266,382 @@ class _MeasurementsScreenState extends ConsumerState<MeasurementsScreen> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(TmSpace.md),
-              children: [
-                // Size preset + Body vs Stitched Blouse toggle
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        key: ValueKey(session.presetSize),
-                        initialValue: int.tryParse(session.presetSize ?? ''),
-                        decoration: const InputDecoration(
-                          labelText: 'Preset Size',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        hint: const Text('Custom'),
-                        items: [
-                          for (final sz in kStandardBlouseSizes)
-                            DropdownMenuItem(
-                              value: sz,
-                              child: Text('Size - $sz"'),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: context.sizeClass.usesSplitPane
+                    ? Padding(
+                        padding: const EdgeInsets.all(TmSpace.md),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 340,
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: DropdownButtonFormField<int>(
+                                            key: ValueKey(session.presetSize),
+                                            initialValue: int.tryParse(
+                                              session.presetSize ?? '',
+                                            ),
+                                            decoration: const InputDecoration(
+                                              labelText: 'Preset Size',
+                                              border: OutlineInputBorder(),
+                                              isDense: true,
+                                            ),
+                                            hint: const Text('Custom'),
+                                            items: [
+                                              for (final sz
+                                                  in kStandardBlouseSizes)
+                                                DropdownMenuItem(
+                                                  value: sz,
+                                                  child: Text('Size - $sz"'),
+                                                ),
+                                            ],
+                                            onChanged: (sz) {
+                                              if (sz != null) {
+                                                notifier.applyPresetSize(sz);
+                                                if (_keypadOpen) {
+                                                  final nextM = ref
+                                                      .read(
+                                                        studioSessionProvider,
+                                                      )
+                                                      .measurements;
+                                                  setState(() {
+                                                    _buffer = _formatNum(
+                                                      _readFieldMm(
+                                                        nextM,
+                                                        _activeField,
+                                                      ),
+                                                      unit,
+                                                    );
+                                                  });
+                                                }
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: TmSpace.xs),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: SegmentedButton<MeasureSource>(
+                                        style: const ButtonStyle(
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                        segments: const [
+                                          ButtonSegment(
+                                            value: MeasureSource.body,
+                                            label: Text('Body'),
+                                          ),
+                                          ButtonSegment(
+                                            value:
+                                                MeasureSource.stitchedGarment,
+                                            label: Text('Old Blouse'),
+                                          ),
+                                        ],
+                                        selected: {m.source},
+                                        onSelectionChanged: (s) =>
+                                            notifier.setMeasureSource(s.first),
+                                      ),
+                                    ),
+                                    const SizedBox(height: TmSpace.sm),
+                                    BodyDiagramGuide(activeField: _activeField),
+                                    const SizedBox(height: TmSpace.sm),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: TmButton(
+                                            label: 'Save Profile',
+                                            variant: TmButtonVariant.secondary,
+                                            icon: Icons.bookmark_add_outlined,
+                                            onPressed: _saveTrialProfile,
+                                          ),
+                                        ),
+                                        const SizedBox(width: TmSpace.xs),
+                                        Expanded(
+                                          child: TmButton(
+                                            label: unit == DisplayUnit.inches
+                                                ? 'Reset 36"'
+                                                : 'Reset 36',
+                                            variant: TmButtonVariant.ghost,
+                                            icon: Icons.refresh,
+                                            onPressed: () {
+                                              notifier.applyPresetSize(36);
+                                              if (_keypadOpen) {
+                                                final nextM = ref
+                                                    .read(studioSessionProvider)
+                                                    .measurements;
+                                                setState(() {
+                                                  _buffer = _formatNum(
+                                                    _readFieldMm(
+                                                      nextM,
+                                                      _activeField,
+                                                    ),
+                                                    unit,
+                                                  );
+                                                });
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                        ],
-                        onChanged: (sz) {
-                          if (sz != null) {
-                            notifier.applyPresetSize(sz);
-                            if (_keypadOpen) {
-                              final nextM = ref
-                                  .read(studioSessionProvider)
-                                  .measurements;
-                              setState(() {
-                                _buffer = _formatNum(
-                                  _readFieldMm(nextM, _activeField),
-                                  unit,
-                                );
-                              });
-                            }
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: TmSpace.sm),
-                    Expanded(
-                      child: SegmentedButton<MeasureSource>(
-                        style: const ButtonStyle(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        segments: const [
-                          ButtonSegment(
-                            value: MeasureSource.body,
-                            label: Text('Body'),
-                          ),
-                          ButtonSegment(
-                            value: MeasureSource.stitchedGarment,
-                            label: Text('Old Blouse'),
-                          ),
-                        ],
-                        selected: {m.source},
-                        onSelectionChanged: (s) =>
-                            notifier.setMeasureSource(s.first),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: TmSpace.sm),
-                BodyDiagramGuide(activeField: _activeField),
-                const SizedBox(height: TmSpace.md),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final cols = constraints.maxWidth >= 600 ? 3 : 2;
-                    const spacing = 10.0;
-                    final itemW =
-                        (constraints.maxWidth - spacing * (cols - 1)) / cols;
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: [
-                        for (final field in BlouseFieldKey.values)
-                          SizedBox(
-                            width: itemW,
-                            child: TmMeasurementField(
-                              label: field.label,
-                              valueText: _keypadOpen && _activeField == field
-                                  ? _buffer
-                                  : _formatNum(_readFieldMm(m, field), unit),
-                              unitLabel: unitLabel,
-                              isFocused: _keypadOpen && _activeField == field,
-                              status: statusFor(field),
-                              onTap: () => _focusField(field, unit),
+                            const SizedBox(width: TmSpace.lg),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  children: [
+                                    LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        final cols = constraints.maxWidth >= 560
+                                            ? 3
+                                            : 2;
+                                        const spacing = 10.0;
+                                        final itemW =
+                                            (constraints.maxWidth -
+                                                spacing * (cols - 1)) /
+                                            cols;
+                                        return Wrap(
+                                          spacing: spacing,
+                                          runSpacing: spacing,
+                                          children: [
+                                            for (final field
+                                                in BlouseFieldKey.values)
+                                              SizedBox(
+                                                width: itemW,
+                                                child: TmMeasurementField(
+                                                  label: field.label,
+                                                  valueText:
+                                                      _keypadOpen &&
+                                                          _activeField == field
+                                                      ? _buffer
+                                                      : _formatNum(
+                                                          _readFieldMm(
+                                                            m,
+                                                            field,
+                                                          ),
+                                                          unit,
+                                                        ),
+                                                  unitLabel: unitLabel,
+                                                  isFocused:
+                                                      _keypadOpen &&
+                                                      _activeField == field,
+                                                  status: statusFor(field),
+                                                  onTap: () =>
+                                                      _focusField(field, unit),
+                                                ),
+                                              ),
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                    if (diagnostics.isNotEmpty) ...[
+                                      const SizedBox(height: TmSpace.md),
+                                      for (final d in diagnostics)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: TmSpace.xs,
+                                          ),
+                                          child: TmBanner(
+                                            tone: switch (d.severity) {
+                                              DiagnosticSeverity.error =>
+                                                TmBannerTone.error,
+                                              DiagnosticSeverity.warning =>
+                                                TmBannerTone.warning,
+                                              DiagnosticSeverity.info =>
+                                                TmBannerTone.info,
+                                            },
+                                            message: d.suggestion == null
+                                                ? d.message
+                                                : '${d.message} ${d.suggestion}',
+                                          ),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ),
                             ),
+                          ],
+                        ),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.all(TmSpace.md),
+                        children: [
+                          // Size preset + Body vs Stitched Blouse toggle
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DropdownButtonFormField<int>(
+                                  key: ValueKey(session.presetSize),
+                                  initialValue: int.tryParse(
+                                    session.presetSize ?? '',
+                                  ),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Preset Size',
+                                    border: OutlineInputBorder(),
+                                    isDense: true,
+                                  ),
+                                  hint: const Text('Custom'),
+                                  items: [
+                                    for (final sz in kStandardBlouseSizes)
+                                      DropdownMenuItem(
+                                        value: sz,
+                                        child: Text('Size - $sz"'),
+                                      ),
+                                  ],
+                                  onChanged: (sz) {
+                                    if (sz != null) {
+                                      notifier.applyPresetSize(sz);
+                                      if (_keypadOpen) {
+                                        final nextM = ref
+                                            .read(studioSessionProvider)
+                                            .measurements;
+                                        setState(() {
+                                          _buffer = _formatNum(
+                                            _readFieldMm(nextM, _activeField),
+                                            unit,
+                                          );
+                                        });
+                                      }
+                                    }
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: TmSpace.sm),
+                              Expanded(
+                                child: SegmentedButton<MeasureSource>(
+                                  style: const ButtonStyle(
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: MeasureSource.body,
+                                      label: Text('Body'),
+                                    ),
+                                    ButtonSegment(
+                                      value: MeasureSource.stitchedGarment,
+                                      label: Text('Old Blouse'),
+                                    ),
+                                  ],
+                                  selected: {m.source},
+                                  onSelectionChanged: (s) =>
+                                      notifier.setMeasureSource(s.first),
+                                ),
+                              ),
+                            ],
                           ),
-                      ],
-                    );
-                  },
-                ),
-                if (diagnostics.isNotEmpty) ...[
-                  const SizedBox(height: TmSpace.md),
-                  for (final d in diagnostics) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: TmSpace.xs),
-                      child: TmBanner(
-                        tone: switch (d.severity) {
-                          DiagnosticSeverity.error => TmBannerTone.error,
-                          DiagnosticSeverity.warning => TmBannerTone.warning,
-                          DiagnosticSeverity.info => TmBannerTone.info,
-                        },
-                        message: d.suggestion == null
-                            ? d.message
-                            : '${d.message} ${d.suggestion}',
-                      ),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: TmSpace.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TmButton(
-                        label: 'Save Profile',
-                        variant: TmButtonVariant.secondary,
-                        icon: Icons.bookmark_add_outlined,
-                        onPressed: _saveTrialProfile,
-                      ),
-                    ),
-                    const SizedBox(width: TmSpace.sm),
-                    Expanded(
-                      child: TmButton(
-                        label: unit == DisplayUnit.inches
-                            ? 'Reset 36"'
-                            : 'Reset 36',
-                        variant: TmButtonVariant.ghost,
-                        icon: Icons.refresh,
-                        onPressed: () {
-                          notifier.applyPresetSize(36);
-                          if (_keypadOpen) {
-                            final nextM = ref
-                                .read(studioSessionProvider)
-                                .measurements;
-                            setState(() {
-                              _buffer = _formatNum(
-                                _readFieldMm(nextM, _activeField),
-                                unit,
+                          const SizedBox(height: TmSpace.sm),
+                          BodyDiagramGuide(activeField: _activeField),
+                          const SizedBox(height: TmSpace.md),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final cols = constraints.maxWidth >= 600 ? 3 : 2;
+                              const spacing = 10.0;
+                              final itemW =
+                                  (constraints.maxWidth -
+                                      spacing * (cols - 1)) /
+                                  cols;
+                              return Wrap(
+                                spacing: spacing,
+                                runSpacing: spacing,
+                                children: [
+                                  for (final field in BlouseFieldKey.values)
+                                    SizedBox(
+                                      width: itemW,
+                                      child: TmMeasurementField(
+                                        label: field.label,
+                                        valueText:
+                                            _keypadOpen && _activeField == field
+                                            ? _buffer
+                                            : _formatNum(
+                                                _readFieldMm(m, field),
+                                                unit,
+                                              ),
+                                        unitLabel: unitLabel,
+                                        isFocused:
+                                            _keypadOpen &&
+                                            _activeField == field,
+                                        status: statusFor(field),
+                                        onTap: () => _focusField(field, unit),
+                                      ),
+                                    ),
+                                ],
                               );
-                            });
-                          }
-                        },
+                            },
+                          ),
+                          if (diagnostics.isNotEmpty) ...[
+                            const SizedBox(height: TmSpace.md),
+                            for (final d in diagnostics) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: TmSpace.xs,
+                                ),
+                                child: TmBanner(
+                                  tone: switch (d.severity) {
+                                    DiagnosticSeverity.error =>
+                                      TmBannerTone.error,
+                                    DiagnosticSeverity.warning =>
+                                      TmBannerTone.warning,
+                                    DiagnosticSeverity.info =>
+                                      TmBannerTone.info,
+                                  },
+                                  message: d.suggestion == null
+                                      ? d.message
+                                      : '${d.message} ${d.suggestion}',
+                                ),
+                              ),
+                            ],
+                          ],
+                          const SizedBox(height: TmSpace.sm),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TmButton(
+                                  label: 'Save Profile',
+                                  variant: TmButtonVariant.secondary,
+                                  icon: Icons.bookmark_add_outlined,
+                                  onPressed: _saveTrialProfile,
+                                ),
+                              ),
+                              const SizedBox(width: TmSpace.sm),
+                              Expanded(
+                                child: TmButton(
+                                  label: unit == DisplayUnit.inches
+                                      ? 'Reset 36"'
+                                      : 'Reset 36',
+                                  variant: TmButtonVariant.ghost,
+                                  icon: Icons.refresh,
+                                  onPressed: () {
+                                    notifier.applyPresetSize(36);
+                                    if (_keypadOpen) {
+                                      final nextM = ref
+                                          .read(studioSessionProvider)
+                                          .measurements;
+                                      setState(() {
+                                        _buffer = _formatNum(
+                                          _readFieldMm(nextM, _activeField),
+                                          unit,
+                                        );
+                                      });
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
           if (_keypadOpen)
