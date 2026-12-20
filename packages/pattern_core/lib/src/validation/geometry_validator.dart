@@ -99,6 +99,91 @@ List<PatternDiagnostic> validatePatternPiece(
     );
   }
 
+  if (piece.cutContour.hasInternalGaps(toleranceMm: closureToleranceMm)) {
+    out.add(
+      PatternDiagnostic(
+        code: 'DISCONNECTED_CUT_CONTOUR',
+        severity: DiagnosticSeverity.error,
+        field: piece.id,
+        message:
+            'Piece "${piece.name}" cut contour has an internal gap of '
+            '${piece.cutContour.maxInternalGapMm().toStringAsFixed(2)} mm.',
+      ),
+    );
+  }
+
+  if (piece.stitchContour != null) {
+    final stitch = piece.stitchContour!;
+    if (!stitch.isFinite) {
+      out.add(
+        PatternDiagnostic(
+          code: 'NON_FINITE_STITCH',
+          severity: DiagnosticSeverity.error,
+          field: '${piece.id}.stitch',
+          message:
+              'Piece "${piece.name}" stitch contour contains non-finite coordinates.',
+        ),
+      );
+    } else if (!stitch.isGeometricallyClosed(toleranceMm: closureToleranceMm)) {
+      out.add(
+        PatternDiagnostic(
+          code: 'OPEN_STITCH_CONTOUR',
+          severity: DiagnosticSeverity.warning,
+          field: '${piece.id}.stitch',
+          message:
+              'Piece "${piece.name}" stitch contour is not cleanly closed.',
+        ),
+      );
+    } else {
+      final sHit = findFirstSelfIntersection(stitch.flatten(maxErrorMm: 0.25));
+      if (sHit != null) {
+        out.add(
+          PatternDiagnostic(
+            code: 'SELF_INTERSECTING_STITCH',
+            severity: DiagnosticSeverity.warning,
+            field: '${piece.id}.stitch',
+            message:
+                'Piece "${piece.name}" stitch contour crosses itself at $sHit.',
+          ),
+        );
+      }
+    }
+  }
+
+  // Validate finiteness of piece annotations (notches, grain, drill holes, darts).
+  var invalidAnnotation = false;
+  for (final n in piece.notches) {
+    if (!n.position.isFinite || !n.inwardNormal.isFinite) {
+      invalidAnnotation = true;
+    }
+  }
+  if (piece.grainline != null &&
+      (!piece.grainline!.start.isFinite || !piece.grainline!.end.isFinite)) {
+    invalidAnnotation = true;
+  }
+  for (final h in piece.drillHoles) {
+    if (!h.isFinite) invalidAnnotation = true;
+  }
+  for (final d in piece.darts) {
+    if (!d.legStart.isFinite || !d.legEnd.isFinite || !d.apex.isFinite) {
+      invalidAnnotation = true;
+    }
+  }
+  for (final l in piece.internalLines) {
+    if (!l.isFinite) invalidAnnotation = true;
+  }
+  if (invalidAnnotation) {
+    out.add(
+      PatternDiagnostic(
+        code: 'NON_FINITE_ANNOTATION',
+        severity: DiagnosticSeverity.error,
+        field: '${piece.id}.annotations',
+        message:
+            'Piece "${piece.name}" contains non-finite annotation coordinates.',
+      ),
+    );
+  }
+
   final outerBox = piece.boundingBox();
   for (var i = 0; i < piece.internalCutouts.length; i++) {
     final hole = piece.internalCutouts[i];

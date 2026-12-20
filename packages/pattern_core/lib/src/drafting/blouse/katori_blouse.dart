@@ -140,11 +140,27 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
     Vec2(cradleInnerX + inchToMm(0.35), frontH * 0.30),
     Vec2(cradleInnerX, 0),
   );
+  final cradleJoinSA = frontSideSeam > 0 ? inchToMm(0.25) : 0.0;
+  final sideCradleShift = Vec2(-cradleJoinSA, 0);
+  final cupCradleShift = Vec2(cradleJoinSA, 0);
+  final sideRightStitchX = math.max(
+    cradleInnerX + inchToMm(1.0),
+    sideBottomRightX - frontSideSeam,
+  );
+  final topStitchY = frontH - topMargin;
+  final frontArmholeStitch = buildFrontArmholeBezier(
+    halfShoulderX: halfShX,
+    shoulderTipY: topStitchY - slope,
+    chestX: chestStitchX,
+    underarmY: underarmY,
+    bellyFactor: request.fitPreset.armholeFrontBellyFactor,
+    scoopMm: inchToMm(request.fitPreset.frontArmholeScoopIn),
+  );
   final cradleNotchPt = cradleCurve.pointAt(0.55);
   final cradleArcMm = cradleCurve.arcLength();
   final frontOriginY = backBox.maxY + gapMm;
 
-  // Katori Side Cradle (uses `cradleCurve` as left seam edge)
+  // Katori Side Cradle (uses `cradleCurve` as left seam edge + true stitchContour)
   final sidePiece = PatternPiece(
     id: 'katori_side',
     name: 'Katori Side Cradle',
@@ -156,8 +172,45 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
         CubicSegment(frontArmhole),
         LineSegment(Vec2(chestStitchX, underarmY), Vec2(chestCutX, underarmY)),
         LineSegment(Vec2(chestCutX, underarmY), Vec2(sideBottomRightX, 0)),
-        LineSegment(Vec2(sideBottomRightX, 0), Vec2(cradleInnerX, 0)),
-        CubicSegment(cradleCurve.reversed()),
+        LineSegment(
+          Vec2(sideBottomRightX, 0),
+          Vec2(cradleInnerX - cradleJoinSA, 0),
+        ),
+        CubicSegment(cradleCurve.translated(sideCradleShift).reversed()),
+        LineSegment(
+          Vec2(neckTopX - cradleJoinSA, frontH),
+          Vec2(neckTopX, frontH),
+        ),
+      ],
+    ),
+    stitchContour: ContourPath(
+      id: 'katori_side_stitch',
+      isClosed: true,
+      segments: [
+        LineSegment(
+          Vec2(neckTopX, topStitchY),
+          Vec2(halfShX, topStitchY - slope),
+        ),
+        CubicSegment(frontArmholeStitch),
+        LineSegment(
+          Vec2(chestStitchX, underarmY),
+          Vec2(sideRightStitchX, botMargin),
+        ),
+        LineSegment(
+          Vec2(sideRightStitchX, botMargin),
+          Vec2(cradleInnerX, botMargin),
+        ),
+        CubicSegment(
+          CubicBezier(
+            Vec2(neckTopX, topStitchY),
+            Vec2(cradleInnerX - inchToMm(0.15), topStitchY * 0.68),
+            Vec2(
+              cradleInnerX + inchToMm(0.35),
+              botMargin + (topStitchY - botMargin) * 0.30,
+            ),
+            Vec2(cradleInnerX, botMargin),
+          ).reversed(),
+        ),
       ],
     ),
     cutQuantity: 2,
@@ -171,7 +224,7 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
         label: 'F',
       ),
       NotchMark(
-        position: cradleNotchPt,
+        position: cradleNotchPt + sideCradleShift,
         inwardNormal: const Vec2(1, 0),
         style: NotchStyle.double,
         label: 'CUP',
@@ -194,6 +247,9 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
   ).translated(Vec2(0, frontOriginY));
 
   // Katori Cup (TRUE 45° CROSS BIAS — shares EXACT `cradleCurve` as right seam!)
+  final neckMargin = topMargin > 0
+      ? math.min(inchToMm(0.25), topMargin * 0.6)
+      : 0.0;
   final cupNeckBottomY = safeClamp(
     frontH - metrics.effectiveFrontNeckDepthMm,
     inchToMm(2.75),
@@ -216,6 +272,14 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
   final effectiveFrontNeck = request.frontNeckStyle == BasicNeckStyle.close
       ? BasicNeckStyle.round
       : request.frontNeckStyle;
+  final cupNeckStitchBottomY = math.max(
+    botMargin + inchToMm(0.75),
+    cupNeckBottomY - neckMargin,
+  );
+  final cupNeckStitchTopX = math.min(
+    cradleInnerX - inchToMm(0.2),
+    neckTopX + neckMargin,
+  );
 
   final cupRaw = PatternPiece(
     id: 'katori_cup',
@@ -232,9 +296,52 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
           neckTopX: neckTopX,
           topY: frontH,
           broadWidthMm: frontNeckBroad,
+          maxAllowedX: halfShX - inchToMm(0.25),
         ),
-        CubicSegment(cradleCurve),
-        LineSegment(Vec2(cradleInnerX, 0), const Vec2(0, 0)),
+        LineSegment(
+          Vec2(neckTopX, frontH),
+          Vec2(neckTopX + cradleJoinSA, frontH),
+        ),
+        CubicSegment(cradleCurve.translated(cupCradleShift)),
+        LineSegment(Vec2(cradleInnerX + cradleJoinSA, 0), const Vec2(0, 0)),
+      ],
+    ),
+    stitchContour: ContourPath(
+      id: 'katori_cup_stitch',
+      isClosed: true,
+      segments: [
+        LineSegment(
+          Vec2(frontPlacket, botMargin),
+          Vec2(frontPlacket, cupNeckStitchBottomY),
+        ),
+        ...buildNeckCurveSegments(
+          style: effectiveFrontNeck,
+          centerX: frontPlacket,
+          bottomY: cupNeckStitchBottomY,
+          neckTopX: cupNeckStitchTopX,
+          topY: topStitchY,
+          broadWidthMm: frontNeckBroad,
+          maxAllowedX: halfShX - inchToMm(0.25),
+        ),
+        LineSegment(
+          Vec2(cupNeckStitchTopX, topStitchY),
+          Vec2(neckTopX, topStitchY),
+        ),
+        CubicSegment(
+          CubicBezier(
+            Vec2(neckTopX, topStitchY),
+            Vec2(cradleInnerX - inchToMm(0.15), topStitchY * 0.68),
+            Vec2(
+              cradleInnerX + inchToMm(0.35),
+              botMargin + (topStitchY - botMargin) * 0.30,
+            ),
+            Vec2(cradleInnerX, botMargin),
+          ),
+        ),
+        LineSegment(
+          Vec2(cradleInnerX, botMargin),
+          Vec2(frontPlacket, botMargin),
+        ),
       ],
     ),
     cutQuantity: 2,
@@ -258,7 +365,7 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
     drillHoles: [cupApex],
     notches: [
       NotchMark(
-        position: cradleNotchPt,
+        position: cradleNotchPt + cupCradleShift,
         inwardNormal: const Vec2(-1, 0),
         style: NotchStyle.double,
         label: 'CRADLE',
@@ -280,7 +387,7 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
       (cradleInnerX - cupDartTotal) + (sideBottomRightX - cradleInnerX);
   final pattiArcDiff = (netFrontBottomMm - pattiResult.netCurveLenMm).abs();
 
-  // 4) Sleeve & Bias Strip
+  // 4) Sleeve & Bias Strip (sized from TRUE neckline circumference!)
   final frontTopY = math.max(
     sidePiece.boundingBox().maxY,
     cupPiece.boundingBox().maxY,
@@ -295,10 +402,12 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
       .fold(0.0, (sum, seg) => sum + seg.arcLength());
 
   final biasStrip = buildBiasFacingStripPiece(
-    totalNeckArcMm:
-        metrics.effectiveBackNeckDepthMm +
-        metrics.effectiveFrontNeckDepthMm +
-        inchToMm(4.0),
+    totalNeckArcMm: computeFullNeckCircumferenceMm(
+      request: request,
+      metrics: metrics,
+      backNeckBroadMm: backNeckBroad,
+      frontNeckBroadMm: frontNeckBroad,
+    ),
     origin: Vec2(sleevePiece.boundingBox().maxX + gapMm, frontTopY + gapMm),
   );
 

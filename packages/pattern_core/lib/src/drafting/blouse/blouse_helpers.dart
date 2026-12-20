@@ -145,15 +145,32 @@ BlouseDerivedMetrics computeDerivedBlouseMetrics(BlouseDraftRequest req) {
   final extraDartIntake = (cupDelta * 0.25).clamp(0.0, inchToMm(1.0));
 
   // Neck depths override cleanly for Boat / Close neck silhouettes.
+  final maxNeckDepth = math.max(inchToMm(1.5), m.lengthMm - inchToMm(1.5));
   final backNeckDepth = switch (req.backNeckStyle) {
-    BasicNeckStyle.close => math.min(m.backNeckDepthMm, inchToMm(2.5)),
-    BasicNeckStyle.boat => math.min(m.backNeckDepthMm, inchToMm(4.0)),
-    _ => math.min(m.backNeckDepthMm, m.lengthMm - inchToMm(1.5)),
+    BasicNeckStyle.close => safeClamp(
+      m.backNeckDepthMm,
+      inchToMm(1.0),
+      inchToMm(2.5),
+    ),
+    BasicNeckStyle.boat => safeClamp(
+      m.backNeckDepthMm,
+      inchToMm(1.0),
+      inchToMm(4.0),
+    ),
+    _ => safeClamp(m.backNeckDepthMm, inchToMm(1.0), maxNeckDepth),
   };
   final frontNeckDepth = switch (req.frontNeckStyle) {
-    BasicNeckStyle.close => math.min(m.frontNeckDepthMm, inchToMm(3.0)),
-    BasicNeckStyle.boat => math.min(m.frontNeckDepthMm, inchToMm(4.0)),
-    _ => math.min(m.frontNeckDepthMm, m.lengthMm - inchToMm(1.5)),
+    BasicNeckStyle.close => safeClamp(
+      m.frontNeckDepthMm,
+      inchToMm(1.0),
+      inchToMm(3.0),
+    ),
+    BasicNeckStyle.boat => safeClamp(
+      m.frontNeckDepthMm,
+      inchToMm(1.0),
+      inchToMm(4.0),
+    ),
+    _ => safeClamp(m.frontNeckDepthMm, inchToMm(1.0), maxNeckDepth),
   };
 
   final rawHalfSh = m.fullShoulderMm / 2.0;
@@ -174,12 +191,19 @@ BlouseDerivedMetrics computeDerivedBlouseMetrics(BlouseDraftRequest req) {
   );
   final neckTopX = math.max(inchToMm(1.85), effectiveHalfSh - strapCutWidth);
 
-  // Solve armhole height so total net armhole arc (back + front) matches
-  // target `armholeRoundMm` while staying within comfortable vertical bounds.
+  // Solve armhole height so total NET STITCH armhole arc (back + front,
+  // excluding shoulder `topMargin`) matches target `armholeRoundMm`.
+  final topMargin = c.topMarginMm ?? inchToMm(p.topMarginIn);
   final targetArmhole = m.armholeRoundMm;
-  final chartEstimate = upperChest / 6.0 + inchToMm(0.75);
-  final minH = math.max(inchToMm(4.5), chartEstimate - inchToMm(0.85));
-  final maxH = math.min(inchToMm(8.75), chartEstimate + inchToMm(1.0));
+  final chartEstimate = upperChest / 6.0 + inchToMm(0.75) + topMargin;
+  final minH = math.max(
+    inchToMm(4.5) + topMargin,
+    chartEstimate - inchToMm(0.85),
+  );
+  final maxH = math.min(
+    inchToMm(8.75) + topMargin,
+    chartEstimate + inchToMm(1.0),
+  );
   final slope = c.shoulderShape.slopeMm;
   final scoop = inchToMm(p.frontArmholeScoopIn);
 
@@ -189,16 +213,17 @@ BlouseDerivedMetrics computeDerivedBlouseMetrics(BlouseDraftRequest req) {
     target: targetArmhole,
     tolerance: 0.2,
     evaluate: (h) {
+      final stitchTopY = h - topMargin - slope;
       final b = buildBackArmholeBezier(
         halfShoulderX: effectiveHalfSh,
-        shoulderTipY: h - slope,
+        shoulderTipY: stitchTopY,
         chestX: chestQuarter,
         underarmY: 0,
         bellyFactor: p.armholeBackBellyFactor,
       );
       final f = buildFrontArmholeBezier(
         halfShoulderX: effectiveHalfSh,
-        shoulderTipY: h - slope,
+        shoulderTipY: stitchTopY,
         chestX: chestQuarter,
         underarmY: 0,
         bellyFactor: p.armholeFrontBellyFactor,
@@ -208,16 +233,17 @@ BlouseDerivedMetrics computeDerivedBlouseMetrics(BlouseDraftRequest req) {
     },
   );
 
+  final stitchTipY = solvedArmholeH - topMargin - slope;
   final backCurve = buildBackArmholeBezier(
     halfShoulderX: effectiveHalfSh,
-    shoulderTipY: solvedArmholeH - slope,
+    shoulderTipY: stitchTipY,
     chestX: chestQuarter,
     underarmY: 0,
     bellyFactor: p.armholeBackBellyFactor,
   );
   final frontCurve = buildFrontArmholeBezier(
     halfShoulderX: effectiveHalfSh,
-    shoulderTipY: solvedArmholeH - slope,
+    shoulderTipY: stitchTipY,
     chestX: chestQuarter,
     underarmY: 0,
     bellyFactor: p.armholeFrontBellyFactor,

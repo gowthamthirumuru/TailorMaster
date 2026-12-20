@@ -222,10 +222,11 @@ Vec2? segmentIntersection(
   return null;
 }
 
-/// Detects non-adjacent self-intersections in a closed polygon.
+/// Detects non-adjacent self-intersections (including collinear overlaps) in a
+/// closed polygon.
 ///
-/// Returns the first offending intersection point if found, or `null` when
-/// the polygon is simple (valid for cutting/plotting).
+/// Returns the first offending intersection/overlap point if found, or `null`
+/// when the polygon is simple (valid for cutting/plotting).
 Vec2? findFirstSelfIntersection(
   List<Vec2> points, {
   double minEdgeLengthMm = 0.05,
@@ -254,7 +255,37 @@ Vec2? findFirstSelfIntersection(
       final b2 = clean[(j + 1) % n];
       final hit = segmentIntersection(a1, a2, b1, b2);
       if (hit != null) return hit;
+
+      final overlap = _collinearOverlapPoint(a1, a2, b1, b2);
+      if (overlap != null) return overlap;
     }
+  }
+  return null;
+}
+
+Vec2? _collinearOverlapPoint(Vec2 a1, Vec2 a2, Vec2 b1, Vec2 b2) {
+  final r = a2 - a1;
+  final s = b2 - b1;
+  final rLen = r.length;
+  final sLen = s.length;
+  if (rLen < 1e-6 || sLen < 1e-6) return null;
+  final scale = math.max(rLen, sLen);
+  if (r.cross(s).abs() > scale * 1e-4) return null;
+  // Perpendicular distance from b1 to line (a1, a2).
+  if ((b1 - a1).cross(r).abs() / rLen > 1e-3) return null;
+
+  // Project onto dominant axis of r.
+  final useX = r.x.abs() >= r.y.abs();
+  final aLo = math.min(useX ? a1.x : a1.y, useX ? a2.x : a2.y);
+  final aHi = math.max(useX ? a1.x : a1.y, useX ? a2.x : a2.y);
+  final bLo = math.min(useX ? b1.x : b1.y, useX ? b2.x : b2.y);
+  final bHi = math.max(useX ? b1.x : b1.y, useX ? b2.x : b2.y);
+  final lo = math.max(aLo, bLo);
+  final hi = math.min(aHi, bHi);
+  if (hi - lo > 1e-3) {
+    final mid = 0.5 * (lo + hi);
+    final t = useX ? (mid - a1.x) / r.x : (mid - a1.y) / r.y;
+    return a1 + r * t;
   }
   return null;
 }

@@ -75,9 +75,9 @@ PatternPiece buildBaseSleevePiece({
     evaluate: (bHalf) {
       final cBack = _halfCapCurve(
         halfWidth: bHalf,
-        capHeight: math.max(inchToMm(1.75), capHeight - puffLiftMm),
+        capHeight: math.max(inchToMm(1.75), capHeight - topMargin - puffLiftMm),
         sideSign: -1.0,
-        scoopBias: 4.0,
+        scoopBias: 0.0,
       );
       return cBack.arcLength();
     },
@@ -92,6 +92,7 @@ PatternPiece buildBaseSleevePiece({
   final hemCutY = 0.0;
   final hemStitchY = hemMargin;
   final bicepY = totalH - capHeight;
+  final crownStitchY = totalH - topMargin;
   final crownY = totalH;
 
   final leftHemCutX = centerX - hemHalfStitch - sideSeam;
@@ -99,18 +100,34 @@ PatternPiece buildBaseSleevePiece({
   final leftBicepCutX = centerX - solvedBicepHalf - sideSeam;
   final rightBicepCutX = centerX + solvedBicepHalf + sideSeam;
 
-  // Asymmetric crown: left side = FRONT (gentle concave scoop), right = BACK (loft).
+  // Asymmetric net STITCH crown (left = FRONT scoop, right = BACK loft).
+  // Clamp control point Y >= bicepY so front cap never dips below bicep line.
   final frontCap = CubicBezier(
     Vec2(centerX - solvedBicepHalf, bicepY),
-    Vec2(centerX - solvedBicepHalf * 0.56, bicepY - 6.0),
+    Vec2(centerX - solvedBicepHalf * 0.56, bicepY),
+    Vec2(centerX - solvedBicepHalf * 0.42, crownStitchY),
+    Vec2(centerX, crownStitchY),
+  );
+  final backCap = CubicBezier(
+    Vec2(centerX, crownStitchY),
+    Vec2(centerX + solvedBicepHalf * 0.44, crownStitchY),
+    Vec2(centerX + solvedBicepHalf * 0.60, bicepY + 8.0),
+    Vec2(centerX + solvedBicepHalf, bicepY),
+  );
+
+  // Outer CUT crown offset upward by `topMargin` (true cap seam allowance).
+  final bicepCutY = bicepY + topMargin * 0.65;
+  final frontCapCut = CubicBezier(
+    Vec2(centerX - solvedBicepHalf, bicepCutY),
+    Vec2(centerX - solvedBicepHalf * 0.56, bicepCutY),
     Vec2(centerX - solvedBicepHalf * 0.42, crownY),
     Vec2(centerX, crownY),
   );
-  final backCap = CubicBezier(
+  final backCapCut = CubicBezier(
     Vec2(centerX, crownY),
     Vec2(centerX + solvedBicepHalf * 0.44, crownY),
-    Vec2(centerX + solvedBicepHalf * 0.60, bicepY + 8.0),
-    Vec2(centerX + solvedBicepHalf, bicepY),
+    Vec2(centerX + solvedBicepHalf * 0.60, bicepCutY + 8.0),
+    Vec2(centerX + solvedBicepHalf, bicepCutY),
   );
 
   final stitchContour = ContourPath(
@@ -139,23 +156,23 @@ PatternPiece buildBaseSleevePiece({
     isClosed: true,
     segments: [
       LineSegment(Vec2(leftHemCutX, hemCutY), Vec2(rightHemCutX, hemCutY)),
-      LineSegment(Vec2(rightHemCutX, hemCutY), Vec2(rightBicepCutX, bicepY)),
+      LineSegment(Vec2(rightHemCutX, hemCutY), Vec2(rightBicepCutX, bicepCutY)),
       LineSegment(
-        Vec2(rightBicepCutX, bicepY),
-        Vec2(centerX + solvedBicepHalf, bicepY),
+        Vec2(rightBicepCutX, bicepCutY),
+        Vec2(centerX + solvedBicepHalf, bicepCutY),
       ),
-      CubicSegment(backCap.reversed()),
-      CubicSegment(frontCap.reversed()),
+      CubicSegment(backCapCut.reversed()),
+      CubicSegment(frontCapCut.reversed()),
       LineSegment(
-        Vec2(centerX - solvedBicepHalf, bicepY),
-        Vec2(leftBicepCutX, bicepY),
+        Vec2(centerX - solvedBicepHalf, bicepCutY),
+        Vec2(leftBicepCutX, bicepCutY),
       ),
-      LineSegment(Vec2(leftBicepCutX, bicepY), Vec2(leftHemCutX, hemCutY)),
+      LineSegment(Vec2(leftBicepCutX, bicepCutY), Vec2(leftHemCutX, hemCutY)),
     ],
   );
 
-  final frontNotchPos = frontCap.pointAt(0.45);
-  final backNotchPos = backCap.pointAt(0.55);
+  final frontNotchPos = frontCapCut.pointAt(0.45);
+  final backNotchPos = backCapCut.pointAt(0.55);
 
   final piece = PatternPiece(
     id: 'sleeve',

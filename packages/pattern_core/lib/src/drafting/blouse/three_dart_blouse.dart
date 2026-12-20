@@ -133,6 +133,16 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
     (sum, seg) => sum + seg.arcLength(),
   );
 
+  // Measure exact stitch side seam lengths directly for Back-vs-Front verification.
+  final backStitchSide = backPiece.stitchContour!.segments
+      .whereType<LineSegment>()
+      .where((s) => (s.start.x - s.end.x).abs() < 60 && s.start.y > s.end.y)
+      .fold<double>(0.0, (m, s) => math.max(m, s.arcLength()));
+  final frontStitchSide = frontResult.netSideSeamLenMm;
+  final pattiNetSideH = request.hasPatti
+      ? computePattiNetSideHeightMm(customization: c)
+      : 0.0;
+
   final pieces = <PatternPiece>[
     backPiece,
     frontPiece,
@@ -159,6 +169,16 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
           )
           case final warn?)
         warn,
+      if (backStitchSide > 0 && frontStitchSide > 0)
+        if (checkSeamMatch(
+              pairName: 'Back vs Front Side Seam',
+              lengthAMm: backStitchSide,
+              lengthBMm: frontStitchSide + pattiNetSideH,
+              minEaseMm: -inchToMm(0.35),
+              maxEaseMm: inchToMm(0.35),
+            )
+            case final warn?)
+          warn,
     ],
     computedMetricsMm: {
       'effectiveUpperChest': metrics.effectiveUpperChestMm,
@@ -194,7 +214,8 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
   return doc;
 }
 
-({PatternPiece piece, double netLowerWaistLenMm}) _buildFrontPiece({
+({PatternPiece piece, double netLowerWaistLenMm, double netSideSeamLenMm})
+_buildFrontPiece({
   required BlouseDraftRequest request,
   required BlouseDerivedMetrics metrics,
   required double topMargin,
@@ -215,16 +236,20 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
       (metrics.effectiveCenterChestMm / 28.0 + metrics.extraDartIntakeMm * 0.25)
           .clamp(inchToMm(1.0), inchToMm(1.65));
 
-  final pattiAvgNet = request.hasPatti ? inchToMm(2.75) : 0.0;
+  final pattiAvgNet = request.hasPatti
+      ? computePattiNetSideHeightMm(customization: c)
+      : 0.0;
   final totalH = request.hasPatti
       ? math.max(
           m.lengthMm -
               pattiAvgNet +
-              inchToMm(1.75) +
+              topMargin +
+              botMargin +
+              inchToMm(0.75) +
               metrics.extraFrontLengthMm,
           m.frontDartPointMm + mainDartH + inchToMm(1.5),
         )
-      : (m.lengthMm + inchToMm(1.5) + metrics.extraFrontLengthMm);
+      : (m.lengthMm + topMargin + botMargin + metrics.extraFrontLengthMm);
 
   final topStitchY = totalH - topMargin;
   final underarmY = math.max(inchToMm(4.5), totalH - metrics.armholeHeightMm);
@@ -232,12 +257,30 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
     inchToMm(3.5),
     totalH - metrics.effectiveFrontNeckDepthMm,
   );
+  final backSideVertical = math.max(
+    inchToMm(2.0),
+    m.lengthMm + topMargin - metrics.armholeHeightMm,
+  );
+  final targetFrontSideVertical = request.hasPatti
+      ? math.max(inchToMm(2.0), backSideVertical - pattiAvgNet)
+      : backSideVertical;
   final hookSideRise =
       c.frontHookSideHeightMm ?? (request.hasPatti ? inchToMm(2.0) : 0.0);
-  final sideWaistRise = request.hasPatti ? inchToMm(1.25) : 0.0;
+  // Solve sideWaistRise so Front stitch side seam + Patti net side == Back side seam.
+  final sideWaistRise = math.max(
+    0.0,
+    underarmY - botMargin - targetFrontSideVertical,
+  );
 
+  final neckMargin = topMargin > 0
+      ? math.min(inchToMm(0.25), topMargin * 0.6)
+      : 0.0;
+  final armholeSeam = sideSeam > 0
+      ? math.min(inchToMm(0.375), topMargin > 0 ? topMargin : inchToMm(0.375))
+      : 0.0;
   final neckTopX = metrics.neckTopXMm + placket;
   final halfShX = metrics.effectiveHalfShoulderMm + placket;
+  final neckMaxX = math.max(neckTopX + neckMargin, halfShX - inchToMm(0.25));
   final chestStitchX =
       metrics.effectiveCenterChestMm / 4.0 + inchToMm(0.25) + placket;
   final waistStitchX =
@@ -273,33 +316,52 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
     neckTopX: neckTopX,
     topY: totalH,
     broadWidthMm: neckBroad + placket,
+    maxAllowedX: neckMaxX,
   );
 
   final frontArmhole = buildFrontArmholeBezier(
-    halfShoulderX: halfShX,
+    halfShoulderX: halfShX + armholeSeam,
     shoulderTipY: totalH - slope,
-    chestX: chestStitchX,
-    underarmY: underarmY,
+    chestX: chestStitchX + armholeSeam,
+    underarmY: underarmY + armholeSeam,
     bellyFactor: request.fitPreset.armholeFrontBellyFactor,
     scoopMm: inchToMm(request.fitPreset.frontArmholeScoopIn),
   );
 
   // STRICTLY CLOSED cut contour (fixes Gen 1 open center-front bug!).
+  final cutChestJoinX = math.max(chestCutX, chestStitchX + armholeSeam);
   final cutContour = ContourPath(
     id: 'front_cut',
     isClosed: true,
     segments: [
       LineSegment(Vec2(0, hookSideRise), Vec2(0, neckBottomY)),
       ...neckSegs,
-      LineSegment(Vec2(neckTopX, totalH), Vec2(halfShX, totalH - slope)),
+      LineSegment(
+        Vec2(neckTopX, totalH),
+        Vec2(halfShX + armholeSeam, totalH - slope),
+      ),
       CubicSegment(frontArmhole),
-      LineSegment(Vec2(chestStitchX, underarmY), Vec2(chestCutX, underarmY)),
-      LineSegment(Vec2(chestCutX, underarmY), Vec2(waistCutX, sideWaistRise)),
+      LineSegment(
+        Vec2(chestStitchX + armholeSeam, underarmY + armholeSeam),
+        Vec2(cutChestJoinX, underarmY + armholeSeam),
+      ),
+      LineSegment(
+        Vec2(cutChestJoinX, underarmY + armholeSeam),
+        Vec2(waistCutX, sideWaistRise),
+      ),
       CubicSegment(lowerRightCurve.reversed()),
       CubicSegment(lowerLeftCurve.reversed()),
     ],
   );
 
+  final neckStitchBottomY = math.max(
+    hookSideRise + botMargin + inchToMm(0.75),
+    neckBottomY - neckMargin,
+  );
+  final neckStitchTopX = math.min(
+    halfShX - inchToMm(0.2),
+    neckTopX + neckMargin,
+  );
   final armholeStitch = buildFrontArmholeBezier(
     halfShoulderX: halfShX,
     shoulderTipY: topStitchY - slope,
@@ -315,18 +377,19 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
     segments: [
       LineSegment(
         Vec2(placket, hookSideRise + botMargin),
-        Vec2(placket, neckBottomY),
+        Vec2(placket, neckStitchBottomY),
       ),
       ...buildNeckCurveSegments(
         style: request.frontNeckStyle,
         centerX: placket,
-        bottomY: neckBottomY,
-        neckTopX: neckTopX,
+        bottomY: neckStitchBottomY,
+        neckTopX: neckStitchTopX,
         topY: topStitchY,
-        broadWidthMm: neckBroad,
+        broadWidthMm: neckBroad + neckMargin,
+        maxAllowedX: neckMaxX,
       ),
       LineSegment(
-        Vec2(neckTopX, topStitchY),
+        Vec2(neckStitchTopX, topStitchY),
         Vec2(halfShX, topStitchY - slope),
       ),
       CubicSegment(armholeStitch),
@@ -447,5 +510,13 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
         mainDartHalfW * 2.0,
   );
 
-  return (piece: piece.translated(origin), netLowerWaistLenMm: netLowerLen);
+  final netSideSeamLen = Vec2(
+    chestStitchX,
+    underarmY,
+  ).distanceTo(Vec2(waistStitchX, sideWaistRise + botMargin));
+  return (
+    piece: piece.translated(origin),
+    netLowerWaistLenMm: netLowerLen,
+    netSideSeamLenMm: netSideSeamLen,
+  );
 }

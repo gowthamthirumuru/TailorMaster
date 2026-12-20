@@ -144,7 +144,9 @@ class ContourPath {
   }) {
     final segs = <PathSegment>[];
     for (var i = 0; i < points.length - 1; i++) {
-      segs.add(LineSegment(points[i], points[i + 1]));
+      if (points[i].distanceTo(points[i + 1]) > 1e-9) {
+        segs.add(LineSegment(points[i], points[i + 1]));
+      }
     }
     if (isClosed &&
         points.length >= 2 &&
@@ -169,11 +171,28 @@ class ContourPath {
   /// Exact combined arc length across all line and cubic segments.
   double arcLength() => segments.fold(0.0, (sum, seg) => sum + seg.arcLength());
 
-  /// True if endpoints meet within [toleranceMm] (or explicit closing line).
-  bool isGeometricallyClosed({double toleranceMm = 0.1}) =>
-      segments.isNotEmpty && start.distanceTo(end) <= toleranceMm;
+  /// Largest discontinuity gap between consecutive segments (mm).
+  double maxInternalGapMm() {
+    var maxGap = 0.0;
+    for (var i = 0; i < segments.length - 1; i++) {
+      final gap = segments[i].end.distanceTo(segments[i + 1].start);
+      if (gap > maxGap) maxGap = gap;
+    }
+    return maxGap;
+  }
 
-  /// Flattens contour to a continuous list of points without duplicate joins.
+  /// True when any consecutive segment pair fails to meet within [toleranceMm].
+  bool hasInternalGaps({double toleranceMm = 0.1}) =>
+      maxInternalGapMm() > toleranceMm;
+
+  /// True if endpoints meet AND all consecutive segments connect within [toleranceMm].
+  bool isGeometricallyClosed({double toleranceMm = 0.1}) =>
+      segments.isNotEmpty &&
+      start.distanceTo(end) <= toleranceMm &&
+      !hasInternalGaps(toleranceMm: toleranceMm);
+
+  /// Flattens contour to a continuous list of points without silently bridging
+  /// disconnected internal gaps.
   List<Vec2> flatten({double maxErrorMm = 0.1}) {
     if (segments.isEmpty) return const [];
     final pts = <Vec2>[];
@@ -181,8 +200,11 @@ class ContourPath {
       final local = seg.flatten(maxErrorMm: maxErrorMm);
       if (pts.isEmpty) {
         pts.addAll(local);
-      } else {
+      } else if (local.isNotEmpty && pts.last.distanceTo(local.first) <= 0.05) {
         pts.addAll(local.skip(1));
+      } else {
+        // Preserve discontinuity so validators/exporters do not mask a gap.
+        pts.addAll(local);
       }
     }
     return pts;

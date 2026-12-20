@@ -90,7 +90,9 @@ void main() {
       final text = res.content;
       expect(RegExp(r'\bSECTION\b').allMatches(text).length, 3);
       expect(RegExp(r'\bENDSEC\b').allMatches(text).length, 3);
-      expect(text, contains(r'$INSUNITS'));
+      expect(text, contains(r'$MEASUREMENT'));
+      expect(text, isNot(contains(r'$INSUNITS')));
+      expect(text, contains('LTYPE'));
       expect(text, contains('ENTITIES'));
       expect(text.trimRight().endsWith('EOF'), isTrue);
       for (final layer in ['1', '4', '7', '8', '11', '13', '14']) {

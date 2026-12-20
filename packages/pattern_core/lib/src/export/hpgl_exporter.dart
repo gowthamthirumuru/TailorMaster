@@ -14,12 +14,15 @@ VectorExportResult exportPatternToHpgl(
   PatternDocument doc, {
   VectorExportOptions options = const VectorExportOptions(),
 }) {
-  final box = doc.boundingBox().expand(options.paddingMm);
+  final tol = options.flattenToleranceMm.clamp(0.01, 5.0);
+  // Annotation-aware bounding box guarantees all shifted coords are >= 0
+  // WITHOUT distorting geometry via per-point clamping.
+  final box = exportBoundingBox(doc, options.paddingMm);
   final b = StringBuffer()
     ..write('IN;')
     ..write('VS30;');
 
-  int u(double mm) => math.max(0, (mm * kHpglUnitsPerMm).round());
+  int u(double mm) => (mm * kHpglUnitsPerMm).round();
   int ux(double wx) => u(wx - box.minX);
   int uy(double wy) => u(wy - box.minY);
 
@@ -33,15 +36,16 @@ VectorExportResult exportPatternToHpgl(
   }
 
   void emitContour(ContourPath contour) {
-    final pts = contour.flatten(maxErrorMm: options.flattenToleranceMm);
+    final pts = contour.flatten(maxErrorMm: tol);
     if (pts.length < 2) return;
+    final isAlreadyClosed = pts.last.distanceTo(pts.first) <= 0.05;
     b.write('PU${ux(pts.first.x)},${uy(pts.first.y)};');
     b.write('PD');
     for (var i = 1; i < pts.length; i++) {
       if (i > 1) b.write(',');
       b.write('${ux(pts[i].x)},${uy(pts[i].y)}');
     }
-    if (contour.isClosed) {
+    if (contour.isClosed && !isAlreadyClosed) {
       b.write(',${ux(pts.first.x)},${uy(pts.first.y)}');
     }
     b.write(';');
@@ -61,7 +65,7 @@ VectorExportResult exportPatternToHpgl(
     }
   }
 
-  // Pen 2: Stitch lines, darts, notches, grainlines, fold edges
+  // Pen 2: Stitch lines, darts, drill holes, notches, grainlines, fold edges, labels
   b.write('SP2;');
   for (final p in doc.pieces) {
     if (options.includeStitch && p.stitchContour != null) {
@@ -73,6 +77,13 @@ VectorExportResult exportPatternToHpgl(
         emitLine(d.legEnd, d.apex);
       }
     }
+    if (options.includeDrill) {
+      for (final dh in p.drillHoles) {
+        const r = 1.2;
+        emitLine(dh - const Vec2(r, 0), dh + const Vec2(r, 0));
+        emitLine(dh - const Vec2(0, r), dh + const Vec2(0, r));
+      }
+    }
     if (options.includeNotches) {
       for (final n in p.notches) {
         final tip = n.position + n.inwardNormal * n.depthMm;
@@ -80,6 +91,9 @@ VectorExportResult exportPatternToHpgl(
         if (n.style == NotchStyle.double) {
           emitLine(n.position + tang * 2.0, tip + tang * 2.0);
           emitLine(n.position - tang * 2.0, tip - tang * 2.0);
+        } else if (n.style == NotchStyle.centerTick) {
+          emitLine(n.position, tip);
+          emitLine(tip + tang * 2.2, tip - tang * 2.2);
         } else {
           emitLine(n.position, tip);
         }
@@ -91,6 +105,16 @@ VectorExportResult exportPatternToHpgl(
     if (options.includeFold) {
       for (final f in p.foldEdges) {
         emitLine(f.start, f.end);
+      }
+    }
+    if (options.includeLabels) {
+      final pos = p.labelPosition ?? p.boundingBox().center;
+      final safeName = p.name
+          .replaceAll(RegExp(r'[^\x20-\x7E]'), '')
+          .replaceAll('\x03', '');
+      if (safeName.isNotEmpty) {
+        b.write('PU${ux(pos.x)},${uy(pos.y)};SI0.20,0.35;LB$safeName\x03;');
+        entities++;
       }
     }
   }

@@ -134,26 +134,56 @@ PatternDocument draftPrincessBlouse(
 
   final neckTopX = metrics.neckTopXMm + frontPlacket;
   final halfShX = metrics.effectiveHalfShoulderMm + frontPlacket;
+  final neckMargin = topMargin > 0
+      ? math.min(inchToMm(0.25), topMargin * 0.6)
+      : 0.0;
+  final armholeSeam = frontSideSeam > 0
+      ? math.min(inchToMm(0.375), topMargin > 0 ? topMargin : inchToMm(0.375))
+      : 0.0;
+  final neckMaxX = math.max(neckTopX + neckMargin, halfShX - inchToMm(0.25));
   final chestStitchX =
       metrics.effectiveCenterChestMm / 4.0 + inchToMm(0.25) + frontPlacket;
-  final waistTotalStitchW =
-      metrics.effectiveWaistMm / 4.0 + inchToMm(2.25) + frontPlacket;
-  final chestCutX = chestStitchX + frontSideSeam;
-  final waistCutX = waistTotalStitchW + frontSideSeam;
-
   final apexX = metrics.apexOffsetXMm + frontPlacket;
-  final apexY = (topStitchY - m.frontDartPointMm).clamp(
+  final apexY = safeClamp(
+    topStitchY - m.frontDartPointMm,
     inchToMm(3.25),
     underarmY - inchToMm(0.4),
   );
-  final dartGapHalf = (inchToMm(0.95) + metrics.extraDartIntakeMm * 0.35).clamp(
+  final dartGapHalf = safeClamp(
+    inchToMm(0.95) + metrics.extraDartIntakeMm * 0.35,
     inchToMm(0.85),
     inchToMm(1.65),
   );
+  // True waist math: center (apexX - placket) + side (waistTotal - (apexX + dartGapHalf))
+  // == waist/4 EXACTLY (eliminates the previous +2.60" phantom waist bloat!).
+  final waistTotalStitchW =
+      metrics.effectiveWaistMm / 4.0 + dartGapHalf + frontPlacket;
+  final chestCutX = chestStitchX + frontSideSeam;
+  final waistCutX = waistTotalStitchW + frontSideSeam;
+
+  final backSideVertical = math.max(
+    inchToMm(2.0),
+    m.lengthMm + topMargin - metrics.armholeHeightMm,
+  );
+  final targetSideVertical = request.hasPatti
+      ? math.max(inchToMm(2.0), backSideVertical - pattiAvgNet)
+      : backSideVertical;
+  final sideWaistRise = math.max(
+    0.0,
+    underarmY - botMargin - targetSideVertical,
+  );
 
   final frontArmhole = buildFrontArmholeBezier(
-    halfShoulderX: halfShX,
+    halfShoulderX: halfShX + armholeSeam,
     shoulderTipY: frontTotalH - slope,
+    chestX: chestStitchX + armholeSeam,
+    underarmY: underarmY + armholeSeam,
+    bellyFactor: request.fitPreset.armholeFrontBellyFactor,
+    scoopMm: inchToMm(request.fitPreset.frontArmholeScoopIn),
+  );
+  final frontArmholeStitch = buildFrontArmholeBezier(
+    halfShoulderX: halfShX,
+    shoulderTipY: topStitchY - slope,
     chestX: chestStitchX,
     underarmY: underarmY,
     bellyFactor: request.fitPreset.armholeFrontBellyFactor,
@@ -162,7 +192,9 @@ PatternDocument draftPrincessBlouse(
 
   final splitT = 0.50;
   final (armUpper, armLower) = frontArmhole.splitAt(splitT);
+  final (armUpperStitch, armLowerStitch) = frontArmholeStitch.splitAt(splitT);
   final armSplitPt = armUpper.p3;
+  final armSplitStitchPt = armUpperStitch.p3;
 
   // Shared princess seam curve from apex -> armhole midpoint (identical length!).
   final upperSeamCurve = CubicBezier(
@@ -174,6 +206,18 @@ PatternDocument draftPrincessBlouse(
     Vec2(armSplitPt.x - inchToMm(0.55), armSplitPt.y - inchToMm(0.45)),
     armSplitPt,
   );
+  final upperSeamStitch = CubicBezier(
+    Vec2(apexX, apexY),
+    Vec2(
+      apexX + (armSplitStitchPt.x - apexX) * 0.25,
+      apexY + (armSplitStitchPt.y - apexY) * 0.55,
+    ),
+    Vec2(
+      armSplitStitchPt.x - inchToMm(0.55),
+      armSplitStitchPt.y - inchToMm(0.45),
+    ),
+    armSplitStitchPt,
+  );
   final lowerCenterCurve = CubicBezier(
     Vec2(apexX, 0),
     Vec2(apexX, apexY * 0.38),
@@ -181,7 +225,12 @@ PatternDocument draftPrincessBlouse(
     Vec2(apexX, apexY),
   );
   final targetLowerLen = lowerCenterCurve.arcLength();
-  final lowerSideBaseX = apexX + dartGapHalf;
+  // Guard lowerSideBaseX so narrow waists can never invert the side panel.
+  final lowerSideBaseX = safeClamp(
+    apexX + dartGapHalf,
+    apexX + inchToMm(0.25),
+    math.max(apexX + inchToMm(0.5), waistTotalStitchW - inchToMm(0.75)),
+  );
   // Lift lowerSideBaseY subtly so the diagonal lower princess seam has the
   // EXACT same arc length as the vertical center seam (< 0.1 mm mismatch!).
   var yLo = 0.0;
@@ -214,9 +263,24 @@ PatternDocument draftPrincessBlouse(
     Vec2(apexX, apexY),
   );
 
+  // Add internal princess join seam allowance outward on each cut contour so
+  // sewing at 3/8" never shrinks chest/waist circumference.
+  final joinSA = frontSideSeam > 0 ? inchToMm(0.25) : 0.0;
+  final centerJoinShift = Vec2(joinSA, 0);
+  final sideJoinShift = Vec2(-joinSA, 0);
+
   final centerSeamArc =
       lowerCenterCurve.arcLength() + upperSeamCurve.arcLength();
   final sideSeamArc = lowerSideCurve.arcLength() + upperSeamCurve.arcLength();
+
+  final neckStitchBottomY = math.max(
+    botMargin + inchToMm(0.75),
+    neckBottomY - neckMargin,
+  );
+  final neckStitchTopX = math.min(
+    halfShX - inchToMm(0.2),
+    neckTopX + neckMargin,
+  );
 
   final frontOriginY = backBox.maxY + gapMm;
   final centerPieceRaw = PatternPiece(
@@ -234,15 +298,51 @@ PatternDocument draftPrincessBlouse(
           neckTopX: neckTopX,
           topY: frontTotalH,
           broadWidthMm: frontNeckBroad + frontPlacket,
+          maxAllowedX: neckMaxX,
         ),
         LineSegment(
           Vec2(neckTopX, frontTotalH),
-          Vec2(halfShX, frontTotalH - slope),
+          Vec2(halfShX + armholeSeam, frontTotalH - slope),
         ),
         CubicSegment(armUpper),
-        CubicSegment(upperSeamCurve.reversed()),
-        CubicSegment(lowerCenterCurve.reversed()),
-        LineSegment(Vec2(apexX, 0), const Vec2(0, 0)),
+        LineSegment(armSplitPt, armSplitPt + centerJoinShift),
+        CubicSegment(upperSeamCurve.translated(centerJoinShift).reversed()),
+        CubicSegment(lowerCenterCurve.translated(centerJoinShift).reversed()),
+        LineSegment(Vec2(apexX + joinSA, 0), const Vec2(0, 0)),
+      ],
+    ),
+    stitchContour: ContourPath(
+      id: 'princess_center_stitch',
+      isClosed: true,
+      segments: [
+        LineSegment(
+          Vec2(frontPlacket, botMargin),
+          Vec2(frontPlacket, neckStitchBottomY),
+        ),
+        ...buildNeckCurveSegments(
+          style: request.frontNeckStyle,
+          centerX: frontPlacket,
+          bottomY: neckStitchBottomY,
+          neckTopX: neckStitchTopX,
+          topY: topStitchY,
+          broadWidthMm: frontNeckBroad + neckMargin,
+          maxAllowedX: neckMaxX,
+        ),
+        LineSegment(
+          Vec2(neckStitchTopX, topStitchY),
+          Vec2(halfShX, topStitchY - slope),
+        ),
+        CubicSegment(armUpperStitch),
+        CubicSegment(upperSeamStitch.reversed()),
+        CubicSegment(
+          CubicBezier(
+            Vec2(apexX, botMargin),
+            Vec2(apexX, botMargin + (apexY - botMargin) * 0.38),
+            Vec2(apexX, botMargin + (apexY - botMargin) * 0.72),
+            Vec2(apexX, apexY),
+          ).reversed(),
+        ),
+        LineSegment(Vec2(apexX, botMargin), Vec2(frontPlacket, botMargin)),
       ],
     ),
     cutQuantity: isFrontOpen ? 2 : 1,
@@ -256,7 +356,7 @@ PatternDocument draftPrincessBlouse(
     drillHoles: [Vec2(apexX, apexY)],
     notches: [
       NotchMark(
-        position: Vec2(apexX, apexY),
+        position: Vec2(apexX + joinSA, apexY),
         inwardNormal: const Vec2(-1, 0),
         style: NotchStyle.double,
         label: 'APEX',
@@ -277,6 +377,7 @@ PatternDocument draftPrincessBlouse(
   final centerPiece = centerPieceRaw.translated(Vec2(0, frontOriginY));
 
   final sideOffsetX = centerPiece.boundingBox().maxX + inchToMm(2.0);
+  final sideBotY = math.max(lowerSideBaseY, sideWaistRise);
   final sidePieceRaw = PatternPiece(
     id: 'princess_side',
     name: 'Princess Side',
@@ -284,17 +385,61 @@ PatternDocument draftPrincessBlouse(
       id: 'princess_side_cut',
       isClosed: true,
       segments: [
-        CubicSegment(lowerSideCurve),
-        CubicSegment(upperSeamCurve),
+        CubicSegment(lowerSideCurve.translated(sideJoinShift)),
+        CubicSegment(upperSeamCurve.translated(sideJoinShift)),
+        LineSegment(armSplitPt + sideJoinShift, armSplitPt),
         CubicSegment(armLower),
-        LineSegment(Vec2(chestStitchX, underarmY), Vec2(chestCutX, underarmY)),
         LineSegment(
-          Vec2(chestCutX, underarmY),
-          Vec2(waistCutX, lowerSideBaseY),
+          Vec2(chestStitchX + armholeSeam, underarmY + armholeSeam),
+          Vec2(
+            math.max(chestCutX, chestStitchX + armholeSeam),
+            underarmY + armholeSeam,
+          ),
         ),
         LineSegment(
-          Vec2(waistCutX, lowerSideBaseY),
-          Vec2(lowerSideBaseX, lowerSideBaseY),
+          Vec2(
+            math.max(chestCutX, chestStitchX + armholeSeam),
+            underarmY + armholeSeam,
+          ),
+          Vec2(waistCutX, sideBotY),
+        ),
+        LineSegment(
+          Vec2(waistCutX, sideBotY),
+          Vec2(lowerSideBaseX - joinSA, lowerSideBaseY),
+        ),
+      ],
+    ),
+    stitchContour: ContourPath(
+      id: 'princess_side_stitch',
+      isClosed: true,
+      segments: [
+        CubicSegment(
+          CubicBezier(
+            Vec2(lowerSideBaseX, lowerSideBaseY + botMargin),
+            Vec2(
+              lowerSideBaseX - dartGapHalf * 0.2,
+              lowerSideBaseY +
+                  botMargin +
+                  (apexY - lowerSideBaseY - botMargin) * 0.38,
+            ),
+            Vec2(
+              apexX + dartGapHalf * 0.12,
+              lowerSideBaseY +
+                  botMargin +
+                  (apexY - lowerSideBaseY - botMargin) * 0.72,
+            ),
+            Vec2(apexX, apexY),
+          ),
+        ),
+        CubicSegment(upperSeamStitch),
+        CubicSegment(armLowerStitch),
+        LineSegment(
+          Vec2(chestStitchX, underarmY),
+          Vec2(waistTotalStitchW, sideBotY + botMargin),
+        ),
+        LineSegment(
+          Vec2(waistTotalStitchW, sideBotY + botMargin),
+          Vec2(lowerSideBaseX, lowerSideBaseY + botMargin),
         ),
       ],
     ),
@@ -303,7 +448,7 @@ PatternDocument draftPrincessBlouse(
     grainType: c.cutGrain,
     notches: [
       NotchMark(
-        position: Vec2(apexX, apexY),
+        position: Vec2(apexX - joinSA, apexY),
         inwardNormal: const Vec2(1, 0),
         style: NotchStyle.double,
         label: 'APEX',
@@ -343,12 +488,14 @@ PatternDocument draftPrincessBlouse(
       .whereType<CubicSegment>()
       .fold(0.0, (sum, seg) => sum + seg.arcLength());
 
-  // 5) Auto-calculated 45° bias neck facing strip
+  // 5) Auto-calculated 45° bias neck facing strip sized from TRUE circumference!
   final biasStrip = buildBiasFacingStripPiece(
-    totalNeckArcMm:
-        metrics.effectiveBackNeckDepthMm +
-        metrics.effectiveFrontNeckDepthMm +
-        inchToMm(4.0),
+    totalNeckArcMm: computeFullNeckCircumferenceMm(
+      request: request,
+      metrics: metrics,
+      backNeckBroadMm: backNeckBroad,
+      frontNeckBroadMm: frontNeckBroad,
+    ),
     origin: Vec2(sleevePiece.boundingBox().maxX + gapMm, frontTopY + gapMm),
   );
 

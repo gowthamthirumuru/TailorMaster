@@ -202,8 +202,12 @@ PdfTilePlan _buildPlan(
       : document.boundingBox();
   final bounds = rawBounds.expand(config.paddingMm);
 
-  final totalCols = math.max(1, (bounds.width / stepX).ceil());
-  final totalRows = math.max(1, (bounds.height / stepY).ceil());
+  final totalCols = bounds.width <= printableW
+      ? 1
+      : 1 + ((bounds.width - printableW) / stepX).ceil();
+  final totalRows = bounds.height <= printableH
+      ? 1
+      : 1 + ((bounds.height - printableH) / stepY).ceil();
 
   // Pre-sample piece contours once for fast & accurate blank-tile detection.
   final sampledPieces = [
@@ -295,17 +299,29 @@ class _SampledPiece {
     final extra = <Vec2>[
       if (piece.stitchContour != null)
         ...piece.stitchContour!.flatten(maxErrorMm: 1.0),
+      for (final hole in piece.internalCutouts)
+        ...hole.flatten(maxErrorMm: 1.0),
+      for (final l in piece.internalLines) ...l.flatten(maxErrorMm: 1.0),
+      for (final fold in piece.foldEdges) ...[fold.start, fold.end],
+      for (final n in piece.notches) ...[
+        n.position,
+        n.position + n.inwardNormal * n.depthMm,
+      ],
+      for (final dh in piece.drillHoles) dh,
       if (piece.grainline != null) ...[
         piece.grainline!.start,
         piece.grainline!.end,
       ],
       for (final d in piece.darts) ...[d.legStart, d.apex, d.legEnd],
+      if (piece.labelPosition != null) piece.labelPosition!,
     ];
-    return _SampledPiece(
-      box: piece.boundingBox(),
-      cutPoints: cutPts,
-      extraPoints: extra,
-    );
+    var box = piece.boundingBox();
+    for (final pt in extra) {
+      box = box.union(
+        BoundingBox(minX: pt.x, minY: pt.y, maxX: pt.x, maxY: pt.y),
+      );
+    }
+    return _SampledPiece(box: box, cutPoints: cutPts, extraPoints: extra);
   }
 
   bool intersects(BoundingBox tileRect) {

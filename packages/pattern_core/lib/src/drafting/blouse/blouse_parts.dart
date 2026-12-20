@@ -38,6 +38,13 @@ PatternPiece buildSharedBackPiece({
   final centerX = 0.0;
   final neckTopX = metrics.neckTopXMm + placket;
   final halfShX = metrics.effectiveHalfShoulderMm + placket;
+  final neckMargin = topMargin > 0
+      ? math.min(inchToMm(0.25), topMargin * 0.6)
+      : 0.0;
+  final armholeSeam = sideSeam > 0
+      ? math.min(inchToMm(0.375), topMargin > 0 ? topMargin : inchToMm(0.375))
+      : 0.0;
+  final neckMaxX = math.max(neckTopX + neckMargin, halfShX - inchToMm(0.25));
   final chestStitchX = metrics.effectiveUpperChestMm / 4.0 + placket;
   final backDartTotalW = inchToMm(1.0);
   final waistStitchX =
@@ -53,13 +60,14 @@ PatternPiece buildSharedBackPiece({
     neckTopX: neckTopX,
     topY: totalH,
     broadWidthMm: neckBroad + placket,
+    maxAllowedX: neckMaxX,
   );
 
   final armholeCut = buildBackArmholeBezier(
-    halfShoulderX: halfShX,
+    halfShoulderX: halfShX + armholeSeam,
     shoulderTipY: totalH - slope,
-    chestX: chestStitchX,
-    underarmY: underarmY,
+    chestX: chestStitchX + armholeSeam,
+    underarmY: underarmY + armholeSeam,
     bellyFactor: request.fitPreset.armholeBackBellyFactor,
   );
 
@@ -69,22 +77,46 @@ PatternPiece buildSharedBackPiece({
     segments: [
       LineSegment(const Vec2(0, 0), Vec2(centerX, neckBottomY)),
       ...neckSegs,
-      LineSegment(Vec2(neckTopX, totalH), Vec2(halfShX, totalH - slope)),
+      LineSegment(
+        Vec2(neckTopX, totalH),
+        Vec2(halfShX + armholeSeam, totalH - slope),
+      ),
       CubicSegment(armholeCut),
-      LineSegment(Vec2(chestStitchX, underarmY), Vec2(chestCutX, underarmY)),
-      LineSegment(Vec2(chestCutX, underarmY), Vec2(waistCutX, botStitchY)),
+      LineSegment(
+        Vec2(chestStitchX + armholeSeam, underarmY + armholeSeam),
+        Vec2(
+          math.max(chestCutX, chestStitchX + armholeSeam),
+          underarmY + armholeSeam,
+        ),
+      ),
+      LineSegment(
+        Vec2(
+          math.max(chestCutX, chestStitchX + armholeSeam),
+          underarmY + armholeSeam,
+        ),
+        Vec2(waistCutX, botStitchY),
+      ),
       LineSegment(Vec2(waistCutX, botStitchY), Vec2(hemFlareX, 0)),
       LineSegment(Vec2(hemFlareX, 0), const Vec2(0, 0)),
     ],
   );
 
+  final neckStitchBottomY = math.max(
+    botStitchY + inchToMm(0.5),
+    neckBottomY - neckMargin,
+  );
+  final neckStitchTopX = math.min(
+    halfShX - inchToMm(0.2),
+    neckTopX + neckMargin,
+  );
   final neckStitchSegs = buildNeckCurveSegments(
     style: request.backNeckStyle,
     centerX: placket,
-    bottomY: neckBottomY,
-    neckTopX: neckTopX,
+    bottomY: neckStitchBottomY,
+    neckTopX: neckStitchTopX,
     topY: topStitchY,
-    broadWidthMm: neckBroad,
+    broadWidthMm: neckBroad + neckMargin,
+    maxAllowedX: neckMaxX,
   );
   final armholeStitch = buildBackArmholeBezier(
     halfShoulderX: halfShX,
@@ -98,10 +130,10 @@ PatternPiece buildSharedBackPiece({
     id: 'back_stitch',
     isClosed: true,
     segments: [
-      LineSegment(Vec2(placket, botStitchY), Vec2(placket, neckBottomY)),
+      LineSegment(Vec2(placket, botStitchY), Vec2(placket, neckStitchBottomY)),
       ...neckStitchSegs,
       LineSegment(
-        Vec2(neckTopX, topStitchY),
+        Vec2(neckStitchTopX, topStitchY),
         Vec2(halfShX, topStitchY - slope),
       ),
       CubicSegment(armholeStitch),
@@ -210,6 +242,21 @@ PatternPiece buildSharedBackPiece({
     Vec2(pattiLen, endH),
   );
 
+  final joinMargin = math.min(inchToMm(0.5), endH * 0.25);
+  final stitchRightX = math.max(placket + inchToMm(1.0), pattiLen - sideSeam);
+  final stitchTopCurve = CubicBezier(
+    Vec2(placket, hookSideH - joinMargin),
+    Vec2(
+      placket + (stitchRightX - placket) * 0.35,
+      hookSideH - stitchDip * 0.72 - joinMargin,
+    ),
+    Vec2(
+      placket + (stitchRightX - placket) * 0.70,
+      hookSideH - stitchDip * 0.48 - joinMargin,
+    ),
+    Vec2(stitchRightX, endH - joinMargin),
+  );
+
   final raw = PatternPiece(
     id: id,
     name: name,
@@ -221,6 +268,22 @@ PatternPiece buildSharedBackPiece({
         LineSegment(Vec2(pattiLen, 0), Vec2(pattiLen, endH)),
         CubicSegment(topCurve.reversed()),
         LineSegment(Vec2(0, hookSideH), const Vec2(0, 0)),
+      ],
+    ),
+    stitchContour: ContourPath(
+      id: '${id}_stitch',
+      isClosed: true,
+      segments: [
+        LineSegment(Vec2(placket, joinMargin), Vec2(stitchRightX, joinMargin)),
+        LineSegment(
+          Vec2(stitchRightX, joinMargin),
+          Vec2(stitchRightX, endH - joinMargin),
+        ),
+        CubicSegment(stitchTopCurve.reversed()),
+        LineSegment(
+          Vec2(placket, hookSideH - joinMargin),
+          Vec2(placket, joinMargin),
+        ),
       ],
     ),
     cutQuantity: 2,
@@ -264,14 +327,42 @@ double computePattiNetSideHeightMm({
   return math.max(inchToMm(0.75), endH - inchToMm(1.0));
 }
 
+/// Computes the FULL neckline circumference (left + right halves of both back
+/// and front neck curves) for sizing a true 45° bias facing/piping strip.
+double computeFullNeckCircumferenceMm({
+  required BlouseDraftRequest request,
+  required BlouseDerivedMetrics metrics,
+  required double backNeckBroadMm,
+  required double frontNeckBroadMm,
+}) {
+  final backHalf = buildNeckCurveSegments(
+    style: request.backNeckStyle,
+    centerX: 0,
+    bottomY: 0,
+    neckTopX: metrics.neckTopXMm,
+    topY: metrics.effectiveBackNeckDepthMm,
+    broadWidthMm: backNeckBroadMm,
+  );
+  final frontHalf = buildNeckCurveSegments(
+    style: request.frontNeckStyle,
+    centerX: 0,
+    bottomY: 0,
+    neckTopX: metrics.neckTopXMm,
+    topY: metrics.effectiveFrontNeckDepthMm,
+    broadWidthMm: frontNeckBroadMm,
+  );
+  return 2.0 * (measureNeckArcMm(backHalf) + measureNeckArcMm(frontHalf));
+}
+
 /// Generates an auto-calculated **45° cross-bias (`ureb`) neck facing / piping strip**
-/// sized from the actual back & front neckline curve lengths.
+/// sized from the actual full back & front neckline curve circumference.
 PatternPiece buildBiasFacingStripPiece({
   required double totalNeckArcMm,
   required Vec2 origin,
   double stripWidthMm = 38.1, // 1.5" standard piping/facing strip
 }) {
   final lengthMm = totalNeckArcMm + inchToMm(2.5);
+  final sa = math.min(inchToMm(0.25), stripWidthMm * 0.25);
   final raw = PatternPiece(
     id: 'bias_strip',
     name: 'Bias Neck Strip',
@@ -283,6 +374,16 @@ PatternPiece buildBiasFacingStripPiece({
         Vec2(0, stripWidthMm),
       ],
       id: 'bias_strip_cut',
+      isClosed: true,
+    ),
+    stitchContour: ContourPath.fromPoints(
+      [
+        Vec2(sa, sa),
+        Vec2(lengthMm - sa, sa),
+        Vec2(lengthMm - sa, stripWidthMm - sa),
+        Vec2(sa, stripWidthMm - sa),
+      ],
+      id: 'bias_strip_stitch',
       isClosed: true,
     ),
     cutQuantity: 1,

@@ -1,18 +1,33 @@
+import 'dart:math' as math;
+
 import 'package:meta/meta.dart';
 
 import 'vec2.dart';
 
-/// 3×3 projective homography matrix (`h33 = 1`) for 4-corner projector
-/// keystone calibration.
+/// 3×3 projective homography matrix for 4-corner projector keystone calibration.
 ///
 /// Maps logical pattern coordinates `(x, y)` in millimeters directly to
 /// physical projected display coordinates `(u, v)` so every line renders at
 /// true 1:1 scale even when the overhead projector is tilted.
 @immutable
 class Homography3x3 {
-  Homography3x3(this.values) : assert(values.length == 9);
+  Homography3x3(List<double> values) : values = _validatedCopy(values);
 
   const Homography3x3._raw(this.values);
+
+  static List<double> _validatedCopy(List<double> input) {
+    if (input.length != 9) {
+      throw ArgumentError(
+        'Homography3x3 requires exactly 9 values, got ${input.length}.',
+      );
+    }
+    for (final v in input) {
+      if (!v.isFinite) {
+        throw ArgumentError('Homography3x3 values must all be finite.');
+      }
+    }
+    return List<double>.unmodifiable(input);
+  }
 
   /// Row-major 9 elements: `[h00, h01, h02, h10, h11, h12, h20, h21, h22]`.
   final List<double> values;
@@ -29,24 +44,82 @@ class Homography3x3 {
     1,
   ]);
 
-  /// Solves the 4-point Direct Linear Transform (DLT) mapping [src] → [dst].
+  /// Computes a Hartley isotropic normalization matrix `T` mapping [pts] so
+  /// their centroid is at `(0, 0)` and their average distance from origin is
+  /// `sqrt(2)`.
+  static ({List<double> t, List<double> tInv, List<Vec2> norm})
+  _hartleyNormalize(List<Vec2> pts) {
+    var cx = 0.0;
+    var cy = 0.0;
+    for (final p in pts) {
+      cx += p.x;
+      cy += p.y;
+    }
+    cx /= pts.length;
+    cy /= pts.length;
+
+    var avgDist = 0.0;
+    for (final p in pts) {
+      avgDist += math.sqrt((p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy));
+    }
+    avgDist /= pts.length;
+    if (avgDist < 1e-9 || !avgDist.isFinite) {
+      throw ArgumentError('Calibration quad points are coincident/degenerate.');
+    }
+
+    final scale = math.sqrt2 / avgDist;
+    final norm = pts
+        .map((p) => Vec2((p.x - cx) * scale, (p.y - cy) * scale))
+        .toList(growable: false);
+
+    // T = [[s, 0, -s*cx], [0, s, -s*cy], [0, 0, 1]]
+    final t = <double>[scale, 0, -scale * cx, 0, scale, -scale * cy, 0, 0, 1];
+    final invS = 1.0 / scale;
+    final tInv = <double>[invS, 0, cx, 0, invS, cy, 0, 0, 1];
+    return (t: t, tInv: tInv, norm: norm);
+  }
+
+  static List<double> _mul3x3(List<double> a, List<double> b) {
+    final out = List<double>.filled(9, 0.0);
+    for (var r = 0; r < 3; r++) {
+      for (var c = 0; c < 3; c++) {
+        out[r * 3 + c] =
+            a[r * 3 + 0] * b[0 * 3 + c] +
+            a[r * 3 + 1] * b[1 * 3 + c] +
+            a[r * 3 + 2] * b[2 * 3 + c];
+      }
+    }
+    return out;
+  }
+
+  /// Solves the 4-point normalized Direct Linear Transform (DLT) mapping
+  /// [src] → [dst].
   ///
-  /// Both lists must contain exactly 4 non-collinear points in matching order
-  /// (e.g. TL, TR, BR, BL). Throws [ArgumentError] on singular/collinear quads.
+  /// Both lists must contain exactly 4 finite non-collinear points in matching
+  /// order (e.g. TL, TR, BR, BL). Throws [ArgumentError] on singular quads.
   factory Homography3x3.fromFourPoints(List<Vec2> src, List<Vec2> dst) {
     if (src.length != 4 || dst.length != 4) {
       throw ArgumentError(
         'Homography requires exactly 4 source and 4 destination points.',
       );
     }
+    for (var i = 0; i < 4; i++) {
+      if (!src[i].isFinite || !dst[i].isFinite) {
+        throw ArgumentError('Homography points must be finite.');
+      }
+    }
 
-    // Build 8x8 linear system A * h = b where h = [h00..h21], h22 = 1.
+    final nSrc = _hartleyNormalize(src);
+    final nDst = _hartleyNormalize(dst);
+
+    // Solve 8x8 linear system in Hartley-normalized coordinates (h22 = 1).
+    // Uses homogeneous fallback if a quad forces h22 == 0 in normalized frame.
     final a = List.generate(8, (_) => List<double>.filled(9, 0.0));
     for (var i = 0; i < 4; i++) {
-      final sx = src[i].x;
-      final sy = src[i].y;
-      final dx = dst[i].x;
-      final dy = dst[i].y;
+      final sx = nSrc.norm[i].x;
+      final sy = nSrc.norm[i].y;
+      final dx = nDst.norm[i].x;
+      final dy = nDst.norm[i].y;
 
       final r0 = i * 2;
       a[r0][0] = sx;
@@ -65,7 +138,15 @@ class Homography3x3 {
       a[r1][8] = dy;
     }
 
-    // Gaussian elimination with partial pivoting.
+    // Gaussian elimination with partial pivoting (scaled tolerance).
+    var maxEntry = 0.0;
+    for (final row in a) {
+      for (final v in row) {
+        if (v.abs() > maxEntry) maxEntry = v.abs();
+      }
+    }
+    final pivotTol = math.max(1e-12, maxEntry * 1e-10);
+
     for (var col = 0; col < 8; col++) {
       var pivotRow = col;
       var maxAbs = a[col][col].abs();
@@ -76,7 +157,7 @@ class Homography3x3 {
           pivotRow = row;
         }
       }
-      if (maxAbs < 1e-12) {
+      if (maxAbs < pivotTol) {
         throw ArgumentError(
           'Calibration quad is degenerate (collinear points).',
         );
@@ -100,7 +181,7 @@ class Homography3x3 {
       }
     }
 
-    return Homography3x3([
+    final hNorm = <double>[
       a[0][8],
       a[1][8],
       a[2][8],
@@ -110,13 +191,34 @@ class Homography3x3 {
       a[6][8],
       a[7][8],
       1.0,
-    ]);
+    ];
+
+    // Un-normalize: H = T_dst^-1 * H_norm * T_src
+    final h = _mul3x3(_mul3x3(nDst.tInv, hNorm), nSrc.t);
+
+    // Scale stably: prefer h22 == 1 when safe, otherwise normalize by maxAbs.
+    var maxH = 0.0;
+    for (final v in h) {
+      if (v.abs() > maxH) maxH = v.abs();
+    }
+    if (maxH < 1e-12 || !maxH.isFinite) {
+      throw ArgumentError('Calibration quad produced a degenerate homography.');
+    }
+    final norm = h[8].abs() > maxH * 1e-6 ? h[8] : maxH;
+    final scaled = h.map((v) => v / norm).toList(growable: false);
+    return Homography3x3(scaled);
   }
 
   /// Transforms point [p] through this projective homography.
   Vec2 transform(Vec2 p) {
     final w = values[6] * p.x + values[7] * p.y + values[8];
-    if (w.abs() < 1e-12) {
+    final scale = math.max(
+      1.0,
+      values[6].abs() * p.x.abs() +
+          values[7].abs() * p.y.abs() +
+          values[8].abs(),
+    );
+    if (w.abs() < scale * 1e-10) {
       throw StateError('Homography projection divided by zero at $p.');
     }
     final x = (values[0] * p.x + values[1] * p.y + values[2]) / w;
@@ -137,22 +239,26 @@ class Homography3x3 {
     final c21 = -(m[0] * m[5] - m[2] * m[3]);
     final c22 = m[0] * m[4] - m[1] * m[3];
 
+    final cofactors = [c00, c10, c20, c01, c11, c21, c02, c12, c22];
+    var maxAbs = 0.0;
+    for (final c in cofactors) {
+      if (c.abs() > maxAbs) maxAbs = c.abs();
+    }
+    var matScale = 0.0;
+    for (final v in m) {
+      if (v.abs() > matScale) matScale = v.abs();
+    }
     final det = m[0] * c00 + m[1] * c01 + m[2] * c02;
-    if (det.abs() < 1e-12) {
+    final detTol = math.max(1e-18, matScale * matScale * matScale * 1e-11);
+    if (det.abs() < detTol || maxAbs < 1e-18) {
       throw StateError('Homography matrix is singular and cannot be inverted.');
     }
-    final norm = c22 != 0 ? c22 : det;
-    return Homography3x3([
-      c00 / norm,
-      c10 / norm,
-      c20 / norm,
-      c01 / norm,
-      c11 / norm,
-      c21 / norm,
-      c02 / norm,
-      c12 / norm,
-      c22 / norm,
-    ]);
+
+    // Never divide by a tiny c22; normalize by c22 only when well-scaled.
+    final norm = c22.abs() > maxAbs * 1e-6 ? c22 : maxAbs;
+    return Homography3x3(
+      cofactors.map((v) => v / norm).toList(growable: false),
+    );
   }
 
   /// Exports column-major 16-element array compatible with Flutter `Matrix4.fromList`.

@@ -7,10 +7,10 @@ import '../math/vec2.dart';
 import 'svg_exporter.dart';
 
 /// Exports a [PatternDocument] as an AutoCAD R12 / AAMA **ASTM D6673** layered
-/// ASCII DXF file in exact millimeters (`$INSUNITS = 4`).
+/// ASCII DXF file in exact millimeters (`$MEASUREMENT = 1`).
 ///
 /// Official ASTM D6673 Layer Mapping:
-/// - `1`  Cut Perimeter
+/// - `1`  Cut Perimeter (+ piece label / cut instruction text)
 /// - `4`  Notches
 /// - `7`  Grainline
 /// - `8`  Internal Lines / Darts / Fold Edges
@@ -21,7 +21,8 @@ VectorExportResult exportPatternToDxf(
   PatternDocument doc, {
   VectorExportOptions options = const VectorExportOptions(),
 }) {
-  final box = doc.boundingBox().expand(options.paddingMm);
+  final tol = options.flattenToleranceMm.clamp(0.01, 5.0);
+  final box = exportBoundingBox(doc, options.paddingMm);
   final b = StringBuffer();
   String f(double v) => v.toStringAsFixed(4);
   double ox(double x) => x - box.minX;
@@ -44,8 +45,16 @@ VectorExportResult exportPatternToDxf(
   }
 
   void polylineEntity(String layer, ContourPath contour) {
-    final pts = contour.flatten(maxErrorMm: options.flattenToleranceMm);
-    if (pts.length < 2) return;
+    final raw = contour.flatten(maxErrorMm: tol);
+    if (raw.length < 2) return;
+    // Closed DXF POLYLINE (flag 70=1) implicitly connects last->first; strip
+    // duplicate closing vertex so CAD/cutter software does not cut twice.
+    final pts =
+        contour.isClosed &&
+            raw.length >= 3 &&
+            raw.last.distanceTo(raw.first) <= 0.05
+        ? raw.sublist(0, raw.length - 1)
+        : raw;
     pair(0, 'POLYLINE');
     pair(8, layer);
     pair(66, 1);
@@ -58,24 +67,36 @@ VectorExportResult exportPatternToDxf(
       pair(30, '0.0');
     }
     pair(0, 'SEQEND');
+    pair(8, layer);
   }
 
-  // HEADER
+  // HEADER (strict AutoCAD R12 / AC1009 metric header)
   pair(0, 'SECTION');
   pair(2, 'HEADER');
   pair(9, r'$ACADVER');
   pair(1, 'AC1009');
-  pair(9, r'$INSUNITS');
-  pair(70, 4); // Millimeters
+  pair(9, r'$MEASUREMENT');
+  pair(70, 1); // Metric (millimeters)
   pair(0, 'ENDSEC');
 
-  // TABLES (declare all ASTM D6673 layers cleanly)
+  // TABLES (declare LTYPE + all 7 ASTM D6673 layers cleanly)
   pair(0, 'SECTION');
   pair(2, 'TABLES');
   pair(0, 'TABLE');
+  pair(2, 'LTYPE');
+  pair(70, 1);
+  pair(0, 'LTYPE');
+  pair(2, 'CONTINUOUS');
+  pair(70, 0);
+  pair(3, 'Solid line');
+  pair(72, 65);
+  pair(73, 0);
+  pair(40, '0.0');
+  pair(0, 'ENDTAB');
+  pair(0, 'TABLE');
   pair(2, 'LAYER');
   const layers = [
-    (name: '1', color: 7), // Cut (Black/White)
+    (name: '1', color: 7), // Cut + Text (Black/White)
     (name: '4', color: 3), // Notches (Green)
     (name: '7', color: 4), // Grainline (Cyan)
     (name: '8', color: 30), // Internal / Darts / Fold (Orange)
@@ -131,6 +152,9 @@ VectorExportResult exportPatternToDxf(
         lineEntity('8', dart.legEnd, dart.apex);
         entities += 2;
       }
+    }
+
+    if (options.includeDrill) {
       for (final hole in p.drillHoles) {
         pair(0, 'POINT');
         pair(8, '13');
@@ -149,6 +173,10 @@ VectorExportResult exportPatternToDxf(
           lineEntity('4', n.position + tang * 2.0, tip + tang * 2.0);
           lineEntity('4', n.position - tang * 2.0, tip - tang * 2.0);
           entities += 2;
+        } else if (n.style == NotchStyle.centerTick) {
+          lineEntity('4', n.position, tip);
+          lineEntity('4', tip + tang * 2.2, tip - tang * 2.2);
+          entities += 2;
         } else {
           lineEntity('4', n.position, tip);
           entities++;
@@ -164,13 +192,20 @@ VectorExportResult exportPatternToDxf(
     if (options.includeLabels) {
       final pos = p.labelPosition ?? p.boundingBox().center;
       pair(0, 'TEXT');
-      pair(8, '8');
+      pair(8, '1'); // ASTM D6673 Layer 1 holds piece text labels.
       pair(10, f(ox(pos.x)));
       pair(20, f(oy(pos.y)));
       pair(30, '0.0');
       pair(40, '6.0');
       pair(1, p.name);
-      entities++;
+      pair(0, 'TEXT');
+      pair(8, '1');
+      pair(10, f(ox(pos.x)));
+      pair(20, f(oy(pos.y - 7.5)));
+      pair(30, '0.0');
+      pair(40, '4.0');
+      pair(1, p.cutInstruction);
+      entities += 2;
     }
   }
 
