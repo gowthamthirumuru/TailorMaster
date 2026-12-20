@@ -47,36 +47,44 @@ class TailorRepository {
     String? phone,
     String? notes,
   }) async {
-    final now = DateTime.now();
-    final existingCount = await _db.customers.count().getSingle();
-    final code = 'TM-${(existingCount + 1).toString().padLeft(4, '0')}';
-    final id = _uuid.v4();
-
-    // Handle gap/collision cleanly if earlier customers were deleted.
-    var finalCode = code;
-    var suffix = existingCount + 1;
-    while (await (_db.select(
-          _db.customers,
-        )..where((t) => t.customerCode.equals(finalCode))).getSingleOrNull() !=
-        null) {
-      suffix++;
-      finalCode = 'TM-${suffix.toString().padLeft(4, '0')}';
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'Customer name cannot be empty.');
     }
+    final now = DateTime.now();
+    final id = _uuid.v4();
+    final cleanPhone = phone?.trim().isEmpty == true ? null : phone?.trim();
+    final cleanNotes = notes?.trim().isEmpty == true ? null : notes?.trim();
 
-    await _db
-        .into(_db.customers)
-        .insert(
-          CustomersCompanion.insert(
-            id: id,
-            customerCode: finalCode,
-            name: name.trim(),
-            phone: Value(phone?.trim().isEmpty == true ? null : phone?.trim()),
-            notes: Value(notes?.trim().isEmpty == true ? null : notes?.trim()),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    return (await getCustomer(id))!;
+    return _db.transaction(() async {
+      final existingCount = await _db.customers.count().getSingle();
+      var suffix = existingCount + 1;
+      var finalCode = 'TM-${suffix.toString().padLeft(4, '0')}';
+      while (await (_db.select(_db.customers)
+                ..where((t) => t.customerCode.equals(finalCode)))
+              .getSingleOrNull() !=
+          null) {
+        suffix++;
+        finalCode = 'TM-${suffix.toString().padLeft(4, '0')}';
+      }
+
+      await _db
+          .into(_db.customers)
+          .insert(
+            CustomersCompanion.insert(
+              id: id,
+              customerCode: finalCode,
+              name: trimmedName,
+              phone: Value(cleanPhone),
+              notes: Value(cleanNotes),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      return (_db.select(
+        _db.customers,
+      )..where((t) => t.id.equals(id))).getSingle();
+    });
   }
 
   Future<void> deleteCustomer(String id) async {
@@ -189,12 +197,11 @@ class TailorRepository {
     String? customerId,
     String? measurementProfileId,
     String? presetSize,
-    String previewConfigJson = '{}',
+    String? previewConfigJson,
     String? markingProgressJson,
+    String formulaVersion = '1.1.0',
   }) async {
     final now = DateTime.now();
-    final existing = await getDraft(id);
-
     final selectedJson = encodeSelectedComponents(
       family: request.family,
       opening: request.opening,
@@ -210,47 +217,57 @@ class TailorRepository {
     final snapshotJson = encodeBlouseMeasurements(request.measurements);
     final overridesJson = encodeBlouseCustomization(request.customization);
 
-    if (existing == null) {
-      await _db
-          .into(_db.patternDrafts)
-          .insert(
-            PatternDraftsCompanion.insert(
-              id: id,
-              title: title.trim(),
-              customerId: Value(customerId),
-              measurementProfileId: Value(measurementProfileId),
-              templateId: request.templateId,
-              formulaVersion: '1.0.0',
-              selectedComponentsJson: selectedJson,
-              measurementsSnapshotJson: snapshotJson,
-              overridesJson: overridesJson,
-              previewConfigJson: previewConfigJson,
-              markingProgressJson: markingProgressJson ?? '[]',
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
-    } else {
-      await (_db.update(
+    return _db.transaction(() async {
+      final existing = await getDraft(id);
+      if (existing == null) {
+        await _db
+            .into(_db.patternDrafts)
+            .insert(
+              PatternDraftsCompanion.insert(
+                id: id,
+                title: title.trim().isEmpty
+                    ? request.displayTitle
+                    : title.trim(),
+                customerId: Value(customerId),
+                measurementProfileId: Value(measurementProfileId),
+                templateId: request.templateId,
+                formulaVersion: formulaVersion,
+                selectedComponentsJson: selectedJson,
+                measurementsSnapshotJson: snapshotJson,
+                overridesJson: overridesJson,
+                previewConfigJson: previewConfigJson ?? '{}',
+                markingProgressJson: markingProgressJson ?? '[]',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      } else {
+        await (_db.update(
+          _db.patternDrafts,
+        )..where((t) => t.id.equals(id))).write(
+          PatternDraftsCompanion(
+            title: Value(title.trim().isEmpty ? existing.title : title.trim()),
+            customerId: Value(customerId),
+            measurementProfileId: Value(measurementProfileId),
+            templateId: Value(request.templateId),
+            formulaVersion: Value(formulaVersion),
+            selectedComponentsJson: Value(selectedJson),
+            measurementsSnapshotJson: Value(snapshotJson),
+            overridesJson: Value(overridesJson),
+            previewConfigJson: previewConfigJson == null
+                ? const Value.absent()
+                : Value(previewConfigJson),
+            markingProgressJson: markingProgressJson == null
+                ? const Value.absent()
+                : Value(markingProgressJson),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+      return (_db.select(
         _db.patternDrafts,
-      )..where((t) => t.id.equals(id))).write(
-        PatternDraftsCompanion(
-          title: Value(title.trim()),
-          customerId: Value(customerId),
-          measurementProfileId: Value(measurementProfileId),
-          templateId: Value(request.templateId),
-          selectedComponentsJson: Value(selectedJson),
-          measurementsSnapshotJson: Value(snapshotJson),
-          overridesJson: Value(overridesJson),
-          previewConfigJson: Value(previewConfigJson),
-          markingProgressJson: markingProgressJson == null
-              ? const Value.absent()
-              : Value(markingProgressJson),
-          updatedAt: Value(now),
-        ),
-      );
-    }
-    return (await getDraft(id))!;
+      )..where((t) => t.id.equals(id))).getSingle();
+    });
   }
 
   Future<PatternDraft> duplicateDraft(PatternDraft source) async {
@@ -347,6 +364,40 @@ class TailorRepository {
         });
       }
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Projector Calibrations (P1-E)
+  // ---------------------------------------------------------------------------
+
+  Future<ProjectorCalibration?> getLatestProjectorCalibration() {
+    return (_db.select(_db.projectorCalibrations)
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<void> saveProjectorCalibration({
+    String id = 'default',
+    String name = 'Primary Cutting Mat',
+    required double refWidthMm,
+    required double refHeightMm,
+    required String cornersJson,
+    required String palette,
+  }) async {
+    await _db
+        .into(_db.projectorCalibrations)
+        .insertOnConflictUpdate(
+          ProjectorCalibrationsCompanion.insert(
+            id: id,
+            name: name,
+            refWidthMm: refWidthMm,
+            refHeightMm: refHeightMm,
+            cornersJson: cornersJson,
+            palette: Value(palette),
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
   }
 
   // ---------------------------------------------------------------------------

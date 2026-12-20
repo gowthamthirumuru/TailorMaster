@@ -28,6 +28,8 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
   PatternLayerVisibility _layers = const PatternLayerVisibility();
   String? _selectedPieceId;
   double _zoom = 1.0;
+  double _panX = 0.0;
+  double _panY = 0.0;
 
   @override
   void initState() {
@@ -37,8 +39,15 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
 
   void _onTransformChanged() {
     final s = _tx.value.getMaxScaleOnAxis();
-    if ((s - _zoom).abs() > 0.01) {
-      setState(() => _zoom = s);
+    final t = _tx.value.getTranslation();
+    if ((s - _zoom).abs() > 0.001 ||
+        (t.x - _panX).abs() > 0.5 ||
+        (t.y - _panY).abs() > 0.5) {
+      setState(() {
+        _zoom = s;
+        _panX = t.x;
+        _panY = t.y;
+      });
     }
   }
 
@@ -116,6 +125,9 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
     Size canvasSize,
     PatternDocument doc,
   ) {
+    if (doc.pieces.isEmpty || canvasSize.width <= 0 || canvasSize.height <= 0) {
+      return;
+    }
     final painter = PatternPainter(
       document: doc,
       unit: ref.read(appSettingsProvider).displayUnit,
@@ -190,8 +202,8 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final canvasSize = Size(
-                constraints.maxWidth - 28,
-                constraints.maxHeight - 24,
+                (constraints.maxWidth - 28).clamp(1.0, double.infinity),
+                (constraints.maxHeight - 24).clamp(1.0, double.infinity),
               );
               final painter = PatternPainter(
                 document: doc,

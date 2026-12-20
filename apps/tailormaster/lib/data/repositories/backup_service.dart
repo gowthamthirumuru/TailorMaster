@@ -48,6 +48,10 @@ class BackupService {
 
   static const String _appTag = 'TailorMaster';
   static const int _supportedSchemaVersion = 1;
+  static const int _supportedFormatVersion = 1;
+  static const int _maxZipBytes = 50 * 1024 * 1024; // 50 MB compressed guard
+  static const int _maxUncompressedBytes = 100 * 1024 * 1024; // 100 MB guard
+  static const int _maxArchiveEntries = 10;
   static const String _manifestName = 'manifest.json';
   static const String _dataName = 'data.json';
 
@@ -177,6 +181,11 @@ class BackupService {
     if (zipBytes.isEmpty) {
       throw const BackupException('Backup file is empty.');
     }
+    if (zipBytes.length > _maxZipBytes) {
+      throw const BackupException(
+        'Backup file exceeds the 50 MB safety limit.',
+      );
+    }
 
     Archive archive;
     try {
@@ -185,6 +194,27 @@ class BackupService {
       throw const BackupException(
         'Backup file is corrupted or not a valid .zip archive.',
       );
+    }
+
+    if (archive.files.length > _maxArchiveEntries) {
+      throw const BackupException(
+        'Backup archive contains unexpected extra files.',
+      );
+    }
+    final seenNames = <String>{};
+    var totalUncompressed = 0;
+    for (final f in archive.files) {
+      if (!seenNames.add(f.name)) {
+        throw const BackupException(
+          'Backup archive contains duplicate entries.',
+        );
+      }
+      totalUncompressed += f.size;
+      if (f.size < 0 || totalUncompressed > _maxUncompressedBytes) {
+        throw const BackupException(
+          'Backup archive exceeds the uncompressed size safety limit.',
+        );
+      }
     }
 
     final manifestFile = archive.findFile(_manifestName);
@@ -202,6 +232,11 @@ class BackupService {
         'Could not read files inside backup archive.',
       );
     }
+    if (manifestBytes.length + dataBytes.length > _maxUncompressedBytes) {
+      throw const BackupException(
+        'Expanded backup payload exceeds safety limits.',
+      );
+    }
 
     Map<String, dynamic> manifest;
     Map<String, dynamic> data;
@@ -215,6 +250,15 @@ class BackupService {
     if (manifest['app'] != _appTag) {
       throw const BackupException(
         'This archive is not a TailorMaster backup file.',
+      );
+    }
+    final formatVersion = manifest['formatVersion'];
+    if (formatVersion != null &&
+        (formatVersion is! int ||
+            formatVersion < 1 ||
+            formatVersion > _supportedFormatVersion)) {
+      throw BackupException(
+        'Unsupported backup format version ($formatVersion).',
       );
     }
     final schemaVersion = manifest['schemaVersion'];
@@ -244,6 +288,79 @@ class BackupService {
       _parseCalibration,
     );
     final exports = _parseList(data, 'exportHistory', _parseExport);
+
+    // Validate manifest counts when present to detect truncation/tampering.
+    final counts = manifest['counts'];
+    if (counts is Map<String, dynamic>) {
+      void checkCount(String key, int actual) {
+        final expected = counts[key];
+        if (expected is int && expected != actual) {
+          throw BackupException(
+            'Backup record count mismatch for "$key" (expected $expected, got $actual).',
+          );
+        }
+      }
+
+      checkCount('customers', customers.length);
+      checkCount('measurementProfiles', profiles.length);
+      checkCount('patternDrafts', drafts.length);
+      checkCount('projectorCalibrations', calibrations.length);
+      checkCount('exportHistory', exports.length);
+    }
+
+    // Validate inner JSON payloads, unique IDs, and foreign-key references.
+    _checkUniqueIds('customers', customers.map((c) => c.id.value));
+    _checkUniqueIds('measurementProfiles', profiles.map((p) => p.id.value));
+    _checkUniqueIds('patternDrafts', drafts.map((d) => d.id.value));
+    _checkUniqueIds(
+      'projectorCalibrations',
+      calibrations.map((k) => k.id.value),
+    );
+    _checkUniqueIds('exportHistory', exports.map((e) => e.id.value));
+
+    final customerIds = customers.map((c) => c.id.value).toSet();
+    final profileIds = profiles.map((p) => p.id.value).toSet();
+    final draftIds = drafts.map((d) => d.id.value).toSet();
+    for (final p in profiles) {
+      final cid = p.customerId.value;
+      if (cid != null && !customerIds.contains(cid)) {
+        throw const BackupException(
+          'Backup measurement profile references a missing customer.',
+        );
+      }
+      _requireJsonObject(p.measurementsJson.value, 'measurementsJson');
+    }
+    for (final d in drafts) {
+      final cid = d.customerId.value;
+      final pid = d.measurementProfileId.value;
+      if (cid != null && !customerIds.contains(cid)) {
+        throw const BackupException(
+          'Backup draft references a missing customer.',
+        );
+      }
+      if (pid != null && !profileIds.contains(pid)) {
+        throw const BackupException(
+          'Backup draft references a missing measurement profile.',
+        );
+      }
+      _requireJsonObject(
+        d.selectedComponentsJson.value,
+        'selectedComponentsJson',
+      );
+      _requireJsonObject(
+        d.measurementsSnapshotJson.value,
+        'measurementsSnapshotJson',
+      );
+      _requireJsonObject(d.overridesJson.value, 'overridesJson');
+      _requireJsonObject(d.previewConfigJson.value, 'previewConfigJson');
+    }
+    for (final e in exports) {
+      if (!draftIds.contains(e.draftId.value)) {
+        throw const BackupException(
+          'Backup export history references a missing draft.',
+        );
+      }
+    }
 
     try {
       await _db.transaction(() async {
@@ -315,6 +432,38 @@ class BackupService {
     return s;
   }
 
+  double _reqNum(Map<String, dynamic> m, String key) {
+    final v = m[key];
+    if (v is! num || !v.isFinite) {
+      throw FormatException('Invalid number "$key"');
+    }
+    return v.toDouble();
+  }
+
+  void _checkUniqueIds(String table, Iterable<String> ids) {
+    final seen = <String>{};
+    for (final id in ids) {
+      if (!seen.add(id)) {
+        throw BackupException(
+          'Backup contains duplicate id "$id" in "$table".',
+        );
+      }
+    }
+  }
+
+  void _requireJsonObject(String raw, String fieldName) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        throw BackupException(
+          'Backup field "$fieldName" is not a JSON object.',
+        );
+      }
+    } catch (_) {
+      throw BackupException('Backup field "$fieldName" contains invalid JSON.');
+    }
+  }
+
   CustomersCompanion _parseCustomer(Map<String, dynamic> m) =>
       CustomersCompanion.insert(
         id: _reqStr(m, 'id'),
@@ -363,8 +512,8 @@ class BackupService {
       ProjectorCalibrationsCompanion.insert(
         id: _reqStr(m, 'id'),
         name: _reqStr(m, 'name'),
-        refWidthMm: (m['refWidthMm'] as num).toDouble(),
-        refHeightMm: (m['refHeightMm'] as num).toDouble(),
+        refWidthMm: _reqNum(m, 'refWidthMm'),
+        refHeightMm: _reqNum(m, 'refHeightMm'),
         cornersJson: _reqStr(m, 'cornersJson'),
         palette: Value((m['palette'] as String?) ?? 'dark'),
         updatedAt: _reqDate(m, 'updatedAt'),

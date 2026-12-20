@@ -53,6 +53,20 @@ Future<Uint8List> generateTiledPatternPdf({
   }
 
   final printed = plan.printedTiles;
+  if (!includeAssemblyCover && printed.isEmpty) {
+    // Guarantee at least 1 valid PDF page even for degenerate empty docs.
+    pdf.addPage(
+      pw.Page(
+        pageFormat: pageFormat,
+        build: (_) => pw.Center(
+          child: pw.Text(
+            'No printable pattern tiles generated for "${document.title}".',
+            style: pw.TextStyle(fontSize: 12, color: _navy),
+          ),
+        ),
+      ),
+    );
+  }
   for (final tile in printed) {
     pdf.addPage(
       _buildTilePage(
@@ -557,6 +571,7 @@ void _paintAssemblyMap({
   required PatternDocument document,
   required PdfTilePlan plan,
 }) {
+  if (plan.allTiles.isEmpty) return;
   final minX = plan.allTiles.first.worldBounds.minX;
   final maxX = plan.allTiles.last.worldBounds.maxX;
   final maxY = plan.allTiles.first.worldBounds.maxY;
@@ -837,34 +852,31 @@ pw.Page _buildTilePage({
                     ..strokePath();
                 }
 
-                // Bust apex drill dot (ASTM 13)
-                final apex = piece.anchors['apex']?.position;
-                if (apex != null) {
+                // Bust apex drill holes (ASTM 13 — true piece.drillHoles only!)
+                for (final hole in piece.drillHoles) {
                   canvas
                     ..setStrokeColor(_foldColor)
                     ..setLineWidth(0.8)
-                    ..drawEllipse(tx(apex.x), ty(apex.y), 2.8, 2.8)
+                    ..drawEllipse(tx(hole.x), ty(hole.y), 2.8, 2.8)
                     ..strokePath()
                     ..setFillColor(_foldColor)
-                    ..drawEllipse(tx(apex.x), ty(apex.y), 1.0, 1.0)
+                    ..drawEllipse(tx(hole.x), ty(hole.y), 1.0, 1.0)
                     ..fillPath();
                 }
               }
 
-              // Corner registration crosses (+) for accurate tape alignment.
-              _drawCross(canvas, rx, ry);
-              _drawCross(canvas, rx + rw, ry);
-              _drawCross(canvas, rx, ry + rh);
-              _drawCross(canvas, rx + rw, ry + rh);
-
               canvas.restoreContext();
 
-              // Outer thin printable border
+              // Outer thin printable border + unclipped registration crosses (+)
               canvas
                 ..setStrokeColor(_gridLine)
                 ..setLineWidth(0.4)
                 ..drawRect(marginPt, marginPt, printableWPt, printableHPt)
                 ..strokePath();
+              _drawCross(canvas, rx, ry);
+              _drawCross(canvas, rx + rw, ry);
+              _drawCross(canvas, rx, ry + rh);
+              _drawCross(canvas, rx + rw, ry + rh);
             },
           ),
         ),
@@ -904,11 +916,11 @@ pw.Page _buildTilePage({
                 ),
               ),
             ),
-        // Subtle footer inside bottom margin
+        // Subtle footer safely inside printer non-printable margin
         pw.Positioned(
           left: marginPt,
           right: marginPt,
-          bottom: 4 * _kMmToPt,
+          bottom: math.max(6.0, plan.marginMm * 0.5) * _kMmToPt,
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [

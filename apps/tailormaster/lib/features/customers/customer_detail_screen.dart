@@ -13,25 +13,103 @@ import '../studio/state/studio_session_provider.dart';
 
 /// Customer detail screen displaying saved Measurement Profiles (Trial versions)
 /// and past Pattern Drafts with 1-tap re-drafting.
-class CustomerDetailScreen extends ConsumerWidget {
+class CustomerDetailScreen extends ConsumerStatefulWidget {
   const CustomerDetailScreen({super.key, required this.customerId});
 
   final String customerId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CustomerDetailScreen> createState() =>
+      _CustomerDetailScreenState();
+}
+
+class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
+  late Future<Customer?> _customerFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _customerFuture = ref
+        .read(tailorRepositoryProvider)
+        .getCustomer(widget.customerId);
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomerDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.customerId != widget.customerId) {
+      _customerFuture = ref
+          .read(tailorRepositoryProvider)
+          .getCustomer(widget.customerId);
+    }
+  }
+
+  String _safeInitial(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '?';
+    return String.fromCharCode(trimmed.runes.first).toUpperCase();
+  }
+
+  BlouseMeasurements? _safeDecodeMeasurements(String raw) {
+    try {
+      return decodeBlouseMeasurements(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _confirmDelete(Customer cust) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Customer?'),
+        content: Text(
+          'Delete "${cust.name}" and unlinked profiles? Past drafts remain intact.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(tailorRepositoryProvider).deleteCustomer(cust.id);
+    if (mounted) context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.tmColors;
     final unit = ref.watch(appSettingsProvider).displayUnit;
-    final profilesAsync = ref.watch(customerProfilesProvider(customerId));
-    final draftsAsync = ref.watch(customerDraftsProvider(customerId));
+    final profilesAsync = ref.watch(
+      customerProfilesProvider(widget.customerId),
+    );
+    final draftsAsync = ref.watch(customerDraftsProvider(widget.customerId));
 
     return FutureBuilder<Customer?>(
-      future: ref.read(tailorRepositoryProvider).getCustomer(customerId),
+      future: _customerFuture,
       builder: (context, snap) {
         final cust = snap.data;
         if (snap.connectionState == ConnectionState.waiting && cust == null) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snap.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Customer')),
+            body: Center(
+              child: Text(
+                'Could not load customer details.',
+                style: TextStyle(color: c.error),
+              ),
+            ),
           );
         }
         if (cust == null) {
@@ -48,12 +126,7 @@ class CustomerDetailScreen extends ConsumerWidget {
               IconButton(
                 tooltip: 'Delete customer',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
-                  await ref
-                      .read(tailorRepositoryProvider)
-                      .deleteCustomer(cust.id);
-                  if (context.mounted) context.pop();
-                },
+                onPressed: () => _confirmDelete(cust),
               ),
             ],
           ),
@@ -72,7 +145,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                             radius: 24,
                             backgroundColor: c.selectedTint,
                             child: Text(
-                              cust.name[0].toUpperCase(),
+                              _safeInitial(cust.name),
                               style: TextStyle(
                                 color: c.primary,
                                 fontWeight: FontWeight.w700,
@@ -92,7 +165,9 @@ class CustomerDetailScreen extends ConsumerWidget {
                                 Text(
                                   [
                                     cust.customerCode,
-                                    if (cust.phone != null) cust.phone!,
+                                    if (cust.phone != null &&
+                                        cust.phone!.isNotEmpty)
+                                      cust.phone!,
                                   ].join(' · '),
                                   style: TextStyle(color: c.inkSecondary),
                                 ),
@@ -101,7 +176,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      if (cust.notes != null) ...[
+                      if (cust.notes != null && cust.notes!.isNotEmpty) ...[
                         const SizedBox(height: TmSpace.sm),
                         Text(
                           cust.notes!,
@@ -145,39 +220,56 @@ class CustomerDetailScreen extends ConsumerWidget {
                     : Column(
                         children: [
                           for (final p in profiles) ...[
-                            Card(
-                              margin: const EdgeInsets.only(bottom: TmSpace.xs),
-                              child: ListTile(
-                                title: Text(p.label),
-                                subtitle: Text(
-                                  '${p.source == "stitchedGarment" ? "Old Blouse" : "Body"}'
-                                  '${p.presetSize == null ? "" : " · Size ${p.presetSize}\""}'
-                                  ' · Bust ${formatMeasurement(decodeBlouseMeasurements(p.measurementsJson).centerChestMm, unit)}',
-                                ),
-                                trailing: TextButton(
-                                  onPressed: () {
-                                    ref
-                                        .read(studioSessionProvider.notifier)
-                                        .startNew(
-                                          customerId: cust.id,
-                                          customerName: cust.name,
-                                          initialMeasurements:
-                                              decodeBlouseMeasurements(
-                                                p.measurementsJson,
-                                              ),
-                                          profileId: p.id,
-                                        );
-                                    context.push('/studio/measurements');
-                                  },
-                                  child: const Text('Use'),
-                                ),
-                              ),
+                            Builder(
+                              builder: (_) {
+                                final decoded = _safeDecodeMeasurements(
+                                  p.measurementsJson,
+                                );
+                                return Card(
+                                  margin: const EdgeInsets.only(
+                                    bottom: TmSpace.xs,
+                                  ),
+                                  child: ListTile(
+                                    title: Text(p.label),
+                                    subtitle: Text(
+                                      decoded == null
+                                          ? 'Corrupted profile data'
+                                          : '${p.source == "stitchedGarment" ? "Old Blouse" : "Body"}'
+                                                '${p.presetSize == null ? "" : " · Size ${p.presetSize}\""}'
+                                                ' · Bust ${formatMeasurement(decoded.centerChestMm, unit)}',
+                                    ),
+                                    trailing: TextButton(
+                                      onPressed: decoded == null
+                                          ? null
+                                          : () {
+                                              ref
+                                                  .read(
+                                                    studioSessionProvider
+                                                        .notifier,
+                                                  )
+                                                  .startNew(
+                                                    customerId: cust.id,
+                                                    customerName: cust.name,
+                                                    initialMeasurements:
+                                                        decoded,
+                                                    profileId: p.id,
+                                                  );
+                                              context.push(
+                                                '/studio/measurements',
+                                              );
+                                            },
+                                      child: const Text('Use'),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ],
                       ),
                 loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text('Error: $e'),
+                error: (e, _) =>
+                    const Text('Could not load measurement profiles.'),
               ),
               const SizedBox(height: TmSpace.lg),
               Text('Past Drafts', style: context.tmText.titleLarge),
@@ -223,7 +315,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                         ],
                       ),
                 loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text('Error: $e'),
+                error: (e, _) => const Text('Could not load past drafts.'),
               ),
             ],
           ),

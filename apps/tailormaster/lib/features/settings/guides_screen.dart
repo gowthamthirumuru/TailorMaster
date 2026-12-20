@@ -77,7 +77,9 @@ class _GuidesScreenState extends State<GuidesScreen> {
       if (saved != null && mounted) {
         setState(() => _checked = saved.toSet());
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TailorMaster: could not load checklist: $e');
+    }
   }
 
   Future<void> _toggleCheck(String key) async {
@@ -89,7 +91,9 @@ class _GuidesScreenState extends State<GuidesScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_prefsKey, next.toList());
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TailorMaster: could not save checklist: $e');
+    }
   }
 
   @override

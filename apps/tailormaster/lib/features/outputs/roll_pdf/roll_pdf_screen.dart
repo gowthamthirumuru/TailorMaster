@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/responsive/breakpoints.dart';
 import '../../../core/state/app_settings_provider.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/utils/export_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/database_providers.dart';
 import '../output_draft_gate.dart';
@@ -44,15 +45,18 @@ class _RollPdfScreenState extends ConsumerState<RollPdfScreen> {
               'mainMeters': layout.estimatedMainMeters,
             },
           );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TailorMaster: could not log roll PDF export: $e');
+    }
   }
 
   Future<void> _print(PatternDocument doc, NestedLayout layout) async {
     setState(() => _busy = true);
     try {
       final unit = ref.read(appSettingsProvider).displayUnit;
+      final stem = sanitizeExportFilename(doc.title);
       await Printing.layoutPdf(
-        name: '${doc.id}_${_roll.name}_roll.pdf',
+        name: '${stem}_${_roll.name}_roll.pdf',
         onLayout: (_) =>
             generateRollPatternPdf(document: doc, layout: layout, unit: unit),
       );
@@ -72,18 +76,21 @@ class _RollPdfScreenState extends ConsumerState<RollPdfScreen> {
     setState(() => _busy = true);
     try {
       final unit = ref.read(appSettingsProvider).displayUnit;
+      final shareOrigin = shareOriginFor(context);
       final bytes = await generateRollPatternPdf(
         document: doc,
         layout: layout,
         unit: unit,
       );
+      final stem = sanitizeExportFilename(doc.title);
       await SharePlus.instance.share(
         ShareParams(
+          sharePositionOrigin: shareOrigin,
           files: [
             XFile.fromData(
               bytes,
               mimeType: 'application/pdf',
-              name: '${doc.id}_${_roll.name}_roll_100pct.pdf',
+              name: '${stem}_${_roll.name}_roll_100pct.pdf',
             ),
           ],
           text:

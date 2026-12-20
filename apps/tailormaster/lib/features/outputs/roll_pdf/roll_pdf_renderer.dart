@@ -27,6 +27,14 @@ Future<Uint8List> generateRollPatternPdf({
   final totalHeightMm = layout.usedLengthMm + headerBandMm;
   final pageW = layout.rollWidthMm * _kMmToPt;
   final pageH = totalHeightMm * _kMmToPt;
+  // ISO 32000 PDF viewers enforce a hard 14,400 pt (5.08 m) single-page limit.
+  if (pageH > 14400.0 || pageW > 14400.0) {
+    throw StateError(
+      'Roll layout (${totalHeightMm.toStringAsFixed(0)} mm) exceeds the 14,400 pt '
+      '(5.08 m) PDF single-page limit. Select a wider fabric roll (e.g. 44" or 60").',
+    );
+  }
+  final showSquares = pageW >= 540 * _kMmToPt;
 
   final pdf = pw.Document(
     title: '${document.title} (Roll)',
@@ -60,7 +68,7 @@ Future<Uint8List> generateRollPatternPdf({
                 const fiveCmPt = 50.0 * _kMmToPt;
                 final sqX1 = pageW - 125 * _kMmToPt;
                 final sqX2 = pageW - 64 * _kMmToPt;
-                if (sqX1 > 160 * _kMmToPt) {
+                if (showSquares) {
                   canvas
                     ..setStrokeColor(_navy)
                     ..setLineWidth(1.2)
@@ -112,6 +120,26 @@ Future<Uint8List> generateRollPatternPdf({
                     ..setLineWidth(1.25)
                     ..strokePath();
 
+                  // Internal closed cutouts (ASTM 11)
+                  for (final hole in piece.internalCutouts) {
+                    _trace(canvas, hole, tx, ty);
+                    canvas
+                      ..setStrokeColor(_cutColor)
+                      ..setLineWidth(1.0)
+                      ..strokePath();
+                  }
+
+                  // Internal reference lines (ASTM 8)
+                  for (final line in piece.internalLines) {
+                    _trace(canvas, line, tx, ty);
+                    canvas
+                      ..setStrokeColor(_muted)
+                      ..setLineWidth(0.75)
+                      ..setLineDashPattern([3, 2])
+                      ..strokePath()
+                      ..setLineDashPattern([]);
+                  }
+
                   for (final fold in piece.foldEdges) {
                     canvas
                       ..setStrokeColor(_foldColor)
@@ -144,20 +172,74 @@ Future<Uint8List> generateRollPatternPdf({
                         ty(dart.apex.y),
                       )
                       ..strokePath();
+                    if (dart.stitchStopPoint != null) {
+                      final stop = dart.stitchStopPoint!;
+                      canvas
+                        ..setFillColor(_dartColor)
+                        ..drawEllipse(tx(stop.x), ty(stop.y), 1.8, 1.8)
+                        ..fillPath();
+                    }
+                  }
+
+                  // Drill holes / bust apex marks (ASTM 13)
+                  for (final dh in piece.drillHoles) {
+                    canvas
+                      ..setStrokeColor(_dartColor)
+                      ..setLineWidth(0.85)
+                      ..drawEllipse(tx(dh.x), ty(dh.y), 3.0, 3.0)
+                      ..strokePath()
+                      ..setFillColor(_dartColor)
+                      ..drawEllipse(tx(dh.x), ty(dh.y), 1.2, 1.2)
+                      ..fillPath();
                   }
 
                   for (final n in piece.notches) {
                     final tip = n.position + n.inwardNormal * n.depthMm;
+                    final tang =
+                        Vec2(-n.inwardNormal.y, n.inwardNormal.x) * 2.0;
                     canvas
                       ..setStrokeColor(_cutColor)
-                      ..setLineWidth(0.95)
-                      ..drawLine(
-                        tx(n.position.x),
-                        ty(n.position.y),
-                        tx(tip.x),
-                        ty(tip.y),
-                      )
-                      ..strokePath();
+                      ..setLineWidth(0.95);
+                    if (n.style == NotchStyle.double) {
+                      canvas
+                        ..drawLine(
+                          tx(n.position.x + tang.x),
+                          ty(n.position.y + tang.y),
+                          tx(tip.x + tang.x),
+                          ty(tip.y + tang.y),
+                        )
+                        ..drawLine(
+                          tx(n.position.x - tang.x),
+                          ty(n.position.y - tang.y),
+                          tx(tip.x - tang.x),
+                          ty(tip.y - tang.y),
+                        )
+                        ..strokePath();
+                    } else if (n.style == NotchStyle.centerTick) {
+                      canvas
+                        ..drawLine(
+                          tx(n.position.x),
+                          ty(n.position.y),
+                          tx(tip.x),
+                          ty(tip.y),
+                        )
+                        ..drawLine(
+                          tx(tip.x + tang.x),
+                          ty(tip.y + tang.y),
+                          tx(tip.x - tang.x),
+                          ty(tip.y - tang.y),
+                        )
+                        ..strokePath();
+                    } else {
+                      canvas
+                        ..drawLine(
+                          tx(n.position.x),
+                          ty(n.position.y),
+                          tx(tip.x),
+                          ty(tip.y),
+                        )
+                        ..strokePath();
+                    }
                   }
 
                   if (piece.grainline != null) {
@@ -172,15 +254,74 @@ Future<Uint8List> generateRollPatternPdf({
                         ty(g.end.y),
                       )
                       ..strokePath();
+                    final dir = g.end - g.start;
+                    final len = dir.length;
+                    if (len > 10.0) {
+                      final u = dir / len;
+                      final n = Vec2(-u.y, u.x);
+                      for (final sign in const [1.0, -1.0]) {
+                        final tip = sign > 0 ? g.end : g.start;
+                        final back = tip - u * (4.0 * sign);
+                        canvas
+                          ..drawLine(
+                            tx(tip.x),
+                            ty(tip.y),
+                            tx(back.x + n.x * 2.0),
+                            ty(back.y + n.y * 2.0),
+                          )
+                          ..drawLine(
+                            tx(tip.x),
+                            ty(tip.y),
+                            tx(back.x - n.x * 2.0),
+                            ty(back.y - n.y * 2.0),
+                          )
+                          ..strokePath();
+                      }
+                    }
                   }
                 }
               },
             ),
           ),
+          if (showSquares) ...[
+            pw.Positioned(
+              right: 74 * _kMmToPt,
+              top: 30 * _kMmToPt,
+              child: pw.SizedBox(
+                width: 50.8 * _kMmToPt,
+                child: pw.Text(
+                  '2" x 2"',
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                    fontSize: 7,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _navy,
+                  ),
+                ),
+              ),
+            ),
+            pw.Positioned(
+              right: 14 * _kMmToPt,
+              top: 30 * _kMmToPt,
+              child: pw.SizedBox(
+                width: 50.0 * _kMmToPt,
+                child: pw.Text(
+                  '5 x 5 cm',
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                    fontSize: 7,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _stitchColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
           // Header metadata strip at top
           pw.Positioned(
             left: 16 * _kMmToPt,
             top: 12 * _kMmToPt,
+            right: showSquares ? 136 * _kMmToPt : 16 * _kMmToPt,
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [

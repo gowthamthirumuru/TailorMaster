@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:pattern_core/pattern_core.dart';
 
 /// Encodes [BlouseMeasurements] strictly in millimeters as JSON.
@@ -8,16 +9,40 @@ String encodeBlouseMeasurements(BlouseMeasurements m) {
   return jsonEncode(map);
 }
 
+T _parseEnum<T extends Enum>(
+  List<T> values,
+  Object? raw,
+  T fallback,
+  String fieldName,
+) {
+  if (raw == null) return fallback;
+  final name = raw.toString();
+  for (final v in values) {
+    if (v.name == name) return v;
+  }
+  debugPrint(
+    'TailorMaster serialization: unknown $fieldName "$name", falling back to ${fallback.name}',
+  );
+  return fallback;
+}
+
 /// Decodes [BlouseMeasurements] from JSON stored in SQLite.
 BlouseMeasurements decodeBlouseMeasurements(String raw) {
-  final map = jsonDecode(raw) as Map<String, Object?>;
-  double numAt(String key, double fallback) =>
-      ((map[key] as num?) ?? fallback).toDouble();
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map) {
+    throw const FormatException('BlouseMeasurements JSON is not an object.');
+  }
+  final map = decoded.cast<String, Object?>();
+  double numAt(String key, double fallback) {
+    final v = map[key];
+    return (v is num && v.isFinite) ? v.toDouble() : fallback;
+  }
 
-  final sourceName = map['source'] as String?;
-  final source = MeasureSource.values.firstWhere(
-    (s) => s.name == sourceName,
-    orElse: () => MeasureSource.body,
+  final source = _parseEnum(
+    MeasureSource.values,
+    map['source'],
+    MeasureSource.body,
+    'MeasureSource',
   );
 
   return BlouseMeasurements(
@@ -62,8 +87,15 @@ String encodeBlouseCustomization(BlouseCustomization c) => jsonEncode({
 
 /// Decodes [BlouseCustomization] overrides from JSON.
 BlouseCustomization decodeBlouseCustomization(String raw) {
-  final map = jsonDecode(raw) as Map<String, Object?>;
-  double? opt(String key) => (map[key] as num?)?.toDouble();
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map) {
+    throw const FormatException('BlouseCustomization JSON is not an object.');
+  }
+  final map = decoded.cast<String, Object?>();
+  double? opt(String key) {
+    final v = map[key];
+    return (v is num && v.isFinite) ? v.toDouble() : null;
+  }
 
   return BlouseCustomization(
     frontDartDistanceMm: opt('frontDartDistanceMm'),
@@ -79,18 +111,22 @@ BlouseCustomization decodeBlouseCustomization(String raw) {
     topMarginMm: opt('topMarginMm'),
     bottomMarginMm: opt('bottomMarginMm'),
     armStitchHeightMm: opt('armStitchHeightMm'),
-    shoulderShape: ShoulderShape.values.firstWhere(
-      (s) => s.name == map['shoulderShape'],
-      orElse: () => ShoulderShape.straight,
+    shoulderShape: _parseEnum(
+      ShoulderShape.values,
+      map['shoulderShape'],
+      ShoulderShape.straight,
+      'ShoulderShape',
     ),
     includeFrontSeamAllowance:
         (map['includeFrontSeamAllowance'] as bool?) ?? true,
     includeBackSeamAllowance:
         (map['includeBackSeamAllowance'] as bool?) ?? true,
     paddedCups: (map['paddedCups'] as bool?) ?? false,
-    cutGrain: GrainType.values.firstWhere(
-      (g) => g.name == map['cutGrain'],
-      orElse: () => GrainType.straight,
+    cutGrain: _parseEnum(
+      GrainType.values,
+      map['cutGrain'],
+      GrainType.straight,
+      'GrainType',
     ),
   );
 }
@@ -118,5 +154,11 @@ String encodeSelectedComponents({
 
 Map<String, Object?> decodeJsonMap(String raw) {
   if (raw.trim().isEmpty) return const {};
-  return jsonDecode(raw) as Map<String, Object?>;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map) return decoded.cast<String, Object?>();
+  } catch (e) {
+    debugPrint('TailorMaster serialization: malformed JSON map: $e');
+  }
+  return const {};
 }

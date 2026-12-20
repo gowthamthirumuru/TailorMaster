@@ -7,6 +7,7 @@ import 'package:pattern_core/pattern_core.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../core/utils/export_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/database_providers.dart';
 import '../output_draft_gate.dart';
@@ -54,9 +55,11 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
     setState(() => _busy = true);
     try {
       final bytes = Uint8List.fromList(utf8.encode(res.content));
-      final name = '${doc.id}.${res.extension}';
+      final name = '${sanitizeExportFilename(doc.title)}.${res.extension}';
+      final shareOrigin = shareOriginFor(context);
       await SharePlus.instance.share(
         ShareParams(
+          sharePositionOrigin: shareOrigin,
           files: [XFile.fromData(bytes, mimeType: res.mimeType, name: name)],
           text:
               '${doc.title} — 1:1 millimeter ${res.extension.toUpperCase()} export.',
@@ -74,7 +77,9 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
                 'cutLengthMm': res.totalCutLengthMm,
               },
             );
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('TailorMaster: could not log vector export: $e');
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(

@@ -94,6 +94,8 @@ class _MeasurementsScreenState extends ConsumerState<MeasurementsScreen> {
       if (_buffer.length >= 6) return;
       _buffer = _buffer + digit;
     });
+    // Avoid clearing presetSize on an incomplete leading decimal dot.
+    if (_buffer == '.') return;
     _commitBuffer(unit);
   }
 
@@ -102,7 +104,9 @@ class _MeasurementsScreenState extends ConsumerState<MeasurementsScreen> {
     setState(() {
       _buffer = _buffer.substring(0, _buffer.length - 1);
     });
-    _commitBuffer(unit);
+    if (_buffer.isNotEmpty && _buffer != '.') {
+      _commitBuffer(unit);
+    }
   }
 
   void _onQuickFraction(String frac, DisplayUnit unit) {
@@ -127,60 +131,64 @@ class _MeasurementsScreenState extends ConsumerState<MeasurementsScreen> {
     final session = ref.read(studioSessionProvider);
     final labelCtrl = TextEditingController(text: 'Trial 1');
     final noteCtrl = TextEditingController();
-
-    final confirmed = await showTmBottomSheet<bool>(
-      context: context,
-      title: 'Save Measurement Profile',
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(TmSpace.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: labelCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Profile / Trial Label',
-                hintText: 'Regular / Trial 1 / Wedding',
-                border: OutlineInputBorder(),
+    try {
+      final confirmed = await showTmBottomSheet<bool>(
+        context: context,
+        title: 'Save Measurement Profile',
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.all(TmSpace.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: labelCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Profile / Trial Label',
+                  hintText: 'Regular / Trial 1 / Wedding',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: TmSpace.sm),
-            TextField(
-              controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Fit Notes (optional)',
-                hintText: 'e.g. Slight extra ease at armhole',
-                border: OutlineInputBorder(),
+              const SizedBox(height: TmSpace.sm),
+              TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Fit Notes (optional)',
+                  hintText: 'e.g. Slight extra ease at armhole',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: TmSpace.md),
-            TmButton(
-              label: 'Save Profile',
-              fullWidth: true,
-              onPressed: () => Navigator.of(ctx).pop(true),
-            ),
-          ],
+              const SizedBox(height: TmSpace.md),
+              TmButton(
+                label: 'Save Profile',
+                fullWidth: true,
+                onPressed: () => Navigator.of(ctx).pop(true),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
 
-    if (confirmed != true || !mounted) return;
-    await ref
-        .read(tailorRepositoryProvider)
-        .saveMeasurementProfile(
-          customerId: session.customerId,
-          label: labelCtrl.text.trim().isEmpty
-              ? 'Saved Fit'
-              : labelCtrl.text.trim(),
-          measurements: session.measurements,
-          presetSize: session.presetSize,
-          notes: noteCtrl.text,
-        );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Measurement profile saved offline.')),
-    );
+      if (confirmed != true || !mounted) return;
+      await ref
+          .read(tailorRepositoryProvider)
+          .saveMeasurementProfile(
+            customerId: session.customerId,
+            label: labelCtrl.text.trim().isEmpty
+                ? 'Saved Fit'
+                : labelCtrl.text.trim(),
+            measurements: session.measurements,
+            presetSize: session.presetSize,
+            notes: noteCtrl.text,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Measurement profile saved offline.')),
+      );
+    } finally {
+      labelCtrl.dispose();
+      noteCtrl.dispose();
+    }
   }
 
   @override
@@ -384,10 +392,25 @@ class _MeasurementsScreenState extends ConsumerState<MeasurementsScreen> {
                     const SizedBox(width: TmSpace.sm),
                     Expanded(
                       child: TmButton(
-                        label: 'Reset 36"',
+                        label: unit == DisplayUnit.inches
+                            ? 'Reset 36"'
+                            : 'Reset 36',
                         variant: TmButtonVariant.ghost,
                         icon: Icons.refresh,
-                        onPressed: () => notifier.applyPresetSize(36),
+                        onPressed: () {
+                          notifier.applyPresetSize(36);
+                          if (_keypadOpen) {
+                            final nextM = ref
+                                .read(studioSessionProvider)
+                                .measurements;
+                            setState(() {
+                              _buffer = _formatNum(
+                                _readFieldMm(nextM, _activeField),
+                                unit,
+                              );
+                            });
+                          }
+                        },
                       ),
                     ),
                   ],

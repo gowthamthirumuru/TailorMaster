@@ -23,17 +23,57 @@ import '../../features/studio/step5_pattern_canvas/pattern_canvas_screen.dart';
 import '../state/app_settings_provider.dart';
 import 'app_shell.dart';
 
+final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+class _OnboardingRefreshListenable extends ChangeNotifier {
+  _OnboardingRefreshListenable(Ref ref) {
+    ref.listen<bool>(
+      appSettingsProvider.select((s) => s.onboardingCompleted),
+      (_, _) => notifyListeners(),
+    );
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+  final refresh = _OnboardingRefreshListenable(ref);
+  ref.onDispose(refresh.dispose);
 
   return GoRouter(
-    navigatorKey: rootKey,
+    navigatorKey: _rootNavigatorKey,
     initialLocation: '/',
+    refreshListenable: refresh,
+    errorBuilder: (context, state) => Scaffold(
+      appBar: AppBar(title: const Text('Page not found')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline_rounded, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                'Route not found: ${state.uri.path}',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => context.go('/'),
+                child: const Text('Return Home'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
     redirect: (context, state) {
       final onboarded = ref.read(appSettingsProvider).onboardingCompleted;
       final onOnboarding = state.matchedLocation == '/onboarding';
       if (!onboarded && !onOnboarding) {
         return '/onboarding';
+      }
+      if (onboarded && onOnboarding) {
+        return '/';
       }
       return null;
     },

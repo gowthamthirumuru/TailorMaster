@@ -23,35 +23,42 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
 
   Future<void> _renameDraft(PatternDraft draft) async {
     final ctrl = TextEditingController(text: draft.title);
-    final ok = await showTmBottomSheet<bool>(
-      context: context,
-      title: 'Rename Draft',
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(TmSpace.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Draft Title',
-                border: OutlineInputBorder(),
+    try {
+      final ok = await showTmBottomSheet<bool>(
+        context: context,
+        title: 'Rename Draft',
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.all(TmSpace.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Draft Title',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: TmSpace.md),
-            TmButton(
-              label: 'Save Name',
-              fullWidth: true,
-              onPressed: () => Navigator.of(ctx).pop(true),
-            ),
-          ],
+              const SizedBox(height: TmSpace.md),
+              TmButton(
+                label: 'Save Name',
+                fullWidth: true,
+                onPressed: () => Navigator.of(ctx).pop(true),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-    if (ok == true && ctrl.text.trim().isNotEmpty) {
-      await ref.read(tailorRepositoryProvider).renameDraft(draft.id, ctrl.text);
+      );
+      if (!mounted) return;
+      if (ok == true && ctrl.text.trim().isNotEmpty) {
+        await ref
+            .read(tailorRepositoryProvider)
+            .renameDraft(draft.id, ctrl.text);
+      }
+    } finally {
+      ctrl.dispose();
     }
   }
 

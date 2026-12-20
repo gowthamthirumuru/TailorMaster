@@ -18,7 +18,9 @@ class OutputHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unit = ref.watch(appSettingsProvider).displayUnit;
+    final settings = ref.watch(appSettingsProvider);
+    final unit = settings.displayUnit;
+    final preferred = settings.preferredCutMode;
     final c = context.tmColors;
 
     return OutputDraftGate(
@@ -120,7 +122,9 @@ class OutputHubScreen extends ConsumerWidget {
                         ? 'Zero-hardware chalk transfer · $doneCount / ${allSteps.length} steps done'
                         : 'Transfer directly onto cloth or paper with tape & chalk — no printer needed.',
                     icon: Icons.edit_note_rounded,
-                    badgeLabel: 'READY',
+                    badgeLabel: preferred == PreferredCutMode.guide
+                        ? 'PREFERRED · READY'
+                        : 'READY',
                     isLive: true,
                     onTap: () => context.push('/outputs/$draftId/guide'),
                   ),
@@ -131,7 +135,9 @@ class OutputHubScreen extends ConsumerWidget {
                     subtitle:
                         'Printable sheets with tape-registration marks & 2" × 2" ruler check.',
                     icon: Icons.picture_as_pdf_outlined,
-                    badgeLabel: 'READY',
+                    badgeLabel: preferred == PreferredCutMode.pdfTiled
+                        ? 'PREFERRED · READY'
+                        : 'READY',
                     isLive: true,
                     onTap: () => context.push('/outputs/$draftId/pdf'),
                   ),
@@ -153,7 +159,9 @@ class OutputHubScreen extends ConsumerWidget {
                     subtitle:
                         '4-corner keystone calibration, wake-lock & dark/light/neon palettes.',
                     icon: Icons.videocam_outlined,
-                    badgeLabel: 'READY',
+                    badgeLabel: preferred == PreferredCutMode.projector
+                        ? 'PREFERRED · READY'
+                        : 'READY',
                     isLive: true,
                     onTap: () => context.push('/outputs/$draftId/projector'),
                   ),
@@ -164,7 +172,9 @@ class OutputHubScreen extends ConsumerWidget {
                     subtitle:
                         'ASTM D6673 layered CAD files ready for industrial cutters.',
                     icon: Icons.precision_manufacturing_outlined,
-                    badgeLabel: 'READY',
+                    badgeLabel: preferred == PreferredCutMode.plotter
+                        ? 'PREFERRED · READY'
+                        : 'READY',
                     isLive: true,
                     onTap: () => context.push('/outputs/$draftId/vector'),
                   ),

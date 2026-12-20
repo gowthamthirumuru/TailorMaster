@@ -74,7 +74,8 @@ class TechnicalSketchPainter extends CustomPainter {
     final shoulderOutX = bodyHalfW * 1.04;
     final armholeY = topY + (hemY - topY) * 0.42;
 
-    // Sleeve geometry scaling
+    // Keep bell/angel flare silhouettes comfortably inside narrow canvases.
+    final sleeveMax = unit * 0.22;
     final (slvOutDx, slvDropDy, slvCuffDx) = switch (sleeveStyle) {
       BasicSleeveStyle.cap => (unit * 0.10, unit * 0.09, unit * 0.03),
       BasicSleeveStyle.short => (unit * 0.14, unit * 0.15, unit * 0.04),
@@ -82,10 +83,10 @@ class TechnicalSketchPainter extends CustomPainter {
       BasicSleeveStyle.elbow => (unit * 0.19, unit * 0.32, unit * 0.06),
       BasicSleeveStyle.threeQuarter => (unit * 0.20, unit * 0.44, unit * 0.07),
       BasicSleeveStyle.full => (unit * 0.20, unit * 0.54, unit * 0.075),
-      BasicSleeveStyle.puff => (unit * 0.22, unit * 0.20, unit * 0.08),
-      BasicSleeveStyle.bell => (unit * 0.24, unit * 0.32, -unit * 0.04),
-      BasicSleeveStyle.bishop => (unit * 0.22, unit * 0.48, unit * 0.10),
-      BasicSleeveStyle.angel => (unit * 0.24, unit * 0.18, -unit * 0.03),
+      BasicSleeveStyle.puff => (unit * 0.21, unit * 0.20, unit * 0.07),
+      BasicSleeveStyle.bell => (sleeveMax, unit * 0.32, -unit * 0.02),
+      BasicSleeveStyle.bishop => (unit * 0.21, unit * 0.48, unit * 0.09),
+      BasicSleeveStyle.angel => (sleeveMax, unit * 0.18, -unit * 0.015),
     };
 
     Path buildSilhouette() {
@@ -256,8 +257,10 @@ class TechnicalSketchPainter extends CustomPainter {
           ..quadraticBezierTo(apexX, dartTopY, apexX, hasPatti ? pattiY : hemY);
         canvas.drawPath(curve, detail);
       } else if (family == BlouseFamily.katori) {
+        final katoriTopX =
+            cx + sign * (neckHalfW * 0.72).clamp(4.0, bodyHalfW * 0.80);
         final cup = Path()
-          ..moveTo(cx + sign * neckHalfW * 0.72, topY + neckDepth * 0.55)
+          ..moveTo(katoriTopX, topY + neckDepth * 0.55)
           ..quadraticBezierTo(
             apexX + sign * bodyHalfW * 0.25,
             dartTopY,
@@ -273,7 +276,10 @@ class TechnicalSketchPainter extends CustomPainter {
           detail,
         );
         canvas.drawLine(
-          Offset(cx + sign * bodyHalfW * 0.94, armholeY * 0.96),
+          Offset(
+            cx + sign * bodyHalfW * 0.94,
+            armholeY - (armholeY - topY) * 0.12,
+          ),
           Offset(apexX + sign * bodyHalfW * 0.12, dartTopY - unit * 0.03),
           detail,
         );
@@ -306,15 +312,16 @@ class TechnicalSketchPainter extends CustomPainter {
         path.lineTo(cx, neckBotY);
         path.lineTo(cx + neckHalfW, topY);
       case BasicNeckStyle.curvedV:
+        final depth = neckBotY - topY;
         path.quadraticBezierTo(
           cx - neckHalfW * 0.35,
-          neckBotY * 0.96,
+          topY + depth * 0.88,
           cx,
           neckBotY,
         );
         path.quadraticBezierTo(
           cx + neckHalfW * 0.35,
-          neckBotY * 0.96,
+          topY + depth * 0.88,
           cx + neckHalfW,
           topY,
         );
@@ -446,5 +453,7 @@ class TechnicalSketchPainter extends CustomPainter {
       oldDelegate.fillColor != fillColor ||
       oldDelegate.swatch != swatch ||
       oldDelegate.fabricImage != fabricImage ||
-      oldDelegate.fabricScale != fabricScale;
+      oldDelegate.fabricScale != fabricScale ||
+      oldDelegate.highlightNeckOnly != highlightNeckOnly ||
+      oldDelegate.highlightSleeveOnly != highlightSleeveOnly;
 }

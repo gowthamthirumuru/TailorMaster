@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pattern_core/pattern_core.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/state/app_settings_provider.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/repositories/database_providers.dart';
 import '../../../data/repositories/serialization.dart';
@@ -98,6 +99,7 @@ class StudioSessionState {
     String? customerName,
     bool clearCustomer = false,
     String? measurementProfileId,
+    bool clearProfileId = false,
     int? previewColorValue,
     bool clearPreviewColor = false,
     String? previewSwatchId,
@@ -124,7 +126,7 @@ class StudioSessionState {
     fitPreset: fitPreset ?? this.fitPreset,
     customerId: clearCustomer ? null : (customerId ?? this.customerId),
     customerName: clearCustomer ? null : (customerName ?? this.customerName),
-    measurementProfileId: clearCustomer
+    measurementProfileId: (clearCustomer || clearProfileId)
         ? null
         : (measurementProfileId ?? this.measurementProfileId),
     previewColorValue: clearPreviewColor
@@ -146,14 +148,29 @@ class StudioSessionState {
 
 class StudioSessionNotifier extends Notifier<StudioSessionState> {
   static const _uuid = Uuid();
+  int _editVersion = 0;
+
+  void _bumpEdit() => _editVersion++;
+
+  String _familyLabel(BlouseFamily f) => switch (f) {
+    BlouseFamily.threeDart => '3-Dart',
+    BlouseFamily.fourDart => '4-Dart',
+    BlouseFamily.princess => 'Princess',
+    BlouseFamily.katori => 'Katori',
+    BlouseFamily.sabyasachi => 'Sabyasachi',
+  };
 
   @override
-  StudioSessionState build() => StudioSessionState(
-    draftId: _uuid.v4(),
-    title: '3-Dart Blouse · Size 36',
-    presetSize: '36',
-    measurements: standardBlouseMeasurementsForSize(36),
-  );
+  StudioSessionState build() {
+    final sideSeamIn = ref.read(appSettingsProvider).defaultSideSeamIn;
+    return StudioSessionState(
+      draftId: _uuid.v4(),
+      title: '3-Dart Blouse · Size 36',
+      presetSize: '36',
+      measurements: standardBlouseMeasurementsForSize(36),
+      customization: BlouseCustomization(sideSeamMm: inchToMm(sideSeamIn)),
+    );
+  }
 
   void startNew({
     int size = 36,
@@ -162,6 +179,8 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
     BlouseMeasurements? initialMeasurements,
     String? profileId,
   }) {
+    _bumpEdit();
+    final sideSeamIn = ref.read(appSettingsProvider).defaultSideSeamIn;
     final m = initialMeasurements ?? standardBlouseMeasurementsForSize(size);
     final sizeTag = initialMeasurements == null ? 'Size $size' : 'Custom';
     final prefix = customerName == null ? '' : '$customerName · ';
@@ -170,6 +189,7 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       title: '${prefix}3-Dart Blouse · $sizeTag',
       presetSize: initialMeasurements == null ? '$size' : null,
       measurements: m,
+      customization: BlouseCustomization(sideSeamMm: inchToMm(sideSeamIn)),
       customerId: customerId,
       customerName: customerName,
       measurementProfileId: profileId,
@@ -267,18 +287,22 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
   }
 
   void setCustomer({String? customerId, String? customerName}) {
+    _bumpEdit();
     if (customerId == null) {
       state = state.copyWith(clearCustomer: true, isDirty: true);
       return;
     }
+    final changed = customerId != state.customerId;
     state = state.copyWith(
       customerId: customerId,
       customerName: customerName,
+      clearProfileId: changed,
       isDirty: true,
     );
   }
 
   void applyPresetSize(int size) {
+    _bumpEdit();
     final source = state.measurements.source;
     state = state.copyWith(
       presetSize: '$size',
@@ -286,23 +310,28 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
         size,
       ).copyWith(source: source),
       title: state.customerName == null
-          ? '${state.family == BlouseFamily.threeDart ? "3-Dart" : state.family.name} Blouse · Size $size'
-          : '${state.customerName} · Blouse · Size $size',
+          ? '${_familyLabel(state.family)} Blouse · Size $size'
+          : '${state.customerName} · ${_familyLabel(state.family)} · Size $size',
+      completedMarkingSteps: const {},
       isDirty: true,
     );
   }
 
   void setMeasureSource(MeasureSource source) {
+    _bumpEdit();
     state = state.copyWith(
       measurements: state.measurements.copyWith(source: source),
+      completedMarkingSteps: const {},
       isDirty: true,
     );
   }
 
   void updateMeasurements(BlouseMeasurements next) {
+    _bumpEdit();
     state = state.copyWith(
       measurements: next,
       clearPresetSize: true,
+      completedMarkingSteps: const {},
       isDirty: true,
     );
   }
@@ -316,6 +345,14 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
     BasicNeckStyle? backNeckStyle,
     FitPreset? fitPreset,
   }) {
+    _bumpEdit();
+    final nextFamily = family ?? state.family;
+    final familyChanged = family != null && family != state.family;
+    final nextTitle = familyChanged && state.presetSize != null
+        ? (state.customerName == null
+              ? '${_familyLabel(nextFamily)} Blouse · Size ${state.presetSize}'
+              : '${state.customerName} · ${_familyLabel(nextFamily)} · Size ${state.presetSize}')
+        : state.title;
     state = state.copyWith(
       family: family,
       opening: opening,
@@ -324,11 +361,14 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       frontNeckStyle: frontNeckStyle,
       backNeckStyle: backNeckStyle,
       fitPreset: fitPreset,
+      title: nextTitle,
+      completedMarkingSteps: const {},
       isDirty: true,
     );
   }
 
   void updateCustomization(BlouseCustomization next) {
+    _bumpEdit();
     final history = [...state.undoStack, state.customization];
     final capped = history.length > 30
         ? history.sublist(history.length - 30)
@@ -373,7 +413,9 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       if (decoded is List) {
         return decoded.map((e) => e.toString()).toSet();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TailorMaster: could not decode markingProgressJson: $e');
+    }
     return const {};
   }
 
@@ -387,8 +429,8 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       await ref
           .read(tailorRepositoryProvider)
           .updateMarkingProgress(state.draftId, next);
-    } catch (_) {
-      // Unsaved draft or test stub without DB; in-memory state stays updated.
+    } catch (e) {
+      debugPrint('TailorMaster: could not persist marking step: $e');
     }
   }
 
@@ -398,31 +440,40 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       await ref
           .read(tailorRepositoryProvider)
           .updateMarkingProgress(state.draftId, const []);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TailorMaster: could not reset marking progress: $e');
+    }
   }
 
   Future<PatternDraft> saveDraft({String? customTitle}) async {
     final repo = ref.read(tailorRepositoryProvider);
+    final snapshotVersion = _editVersion;
+    final snapshot = state;
     final title = (customTitle?.trim().isNotEmpty == true)
         ? customTitle!.trim()
-        : state.title;
+        : snapshot.title;
     final previewJson = jsonEncode({
-      'colorValue': state.previewColorValue,
-      'swatchId': state.previewSwatchId,
-      'fabricImagePath': state.fabricImagePath,
-      'fabricTileScale': state.fabricTileScale,
+      'colorValue': snapshot.previewColorValue,
+      'swatchId': snapshot.previewSwatchId,
+      'fabricImagePath': snapshot.fabricImagePath,
+      'fabricTileScale': snapshot.fabricTileScale,
     });
     final saved = await repo.upsertDraft(
-      id: state.draftId,
+      id: snapshot.draftId,
       title: title,
-      request: state.toRequest(),
-      customerId: state.customerId,
-      measurementProfileId: state.measurementProfileId,
-      presetSize: state.presetSize,
+      request: snapshot.toRequest(),
+      customerId: snapshot.customerId,
+      measurementProfileId: snapshot.measurementProfileId,
+      presetSize: snapshot.presetSize,
       previewConfigJson: previewJson,
-      markingProgressJson: jsonEncode(state.completedMarkingSteps.toList()),
+      markingProgressJson: jsonEncode(snapshot.completedMarkingSteps.toList()),
     );
-    state = state.copyWith(title: title, isDirty: false);
+    // Only clear isDirty when no concurrent edit occurred during the save await.
+    if (state.draftId == snapshot.draftId && _editVersion == snapshotVersion) {
+      state = state.copyWith(title: title, isDirty: false);
+    } else if (state.draftId == snapshot.draftId) {
+      state = state.copyWith(title: title);
+    }
     return saved;
   }
 }

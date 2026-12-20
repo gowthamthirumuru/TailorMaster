@@ -60,6 +60,11 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     final themeName = prefs.getString(_kTheme);
     final cutModeName = prefs.getString(_kCutMode);
 
+    final rawSideSeam = prefs.getDouble(_kSideSeam) ?? 2.0;
+    final safeSideSeam = rawSideSeam == 1.5 || rawSideSeam == 2.0
+        ? rawSideSeam
+        : 2.0;
+
     return AppSettings(
       displayUnit: DisplayUnit.values.firstWhere(
         (u) => u.name == unitName,
@@ -69,7 +74,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
         (t) => t.name == themeName,
         orElse: () => StudioThemeId.royalGold,
       ),
-      defaultSideSeamIn: prefs.getDouble(_kSideSeam) ?? 2.0,
+      defaultSideSeamIn: safeSideSeam,
       preferredCutMode: PreferredCutMode.values.firstWhere(
         (m) => m.name == cutModeName,
         orElse: () => PreferredCutMode.guide,

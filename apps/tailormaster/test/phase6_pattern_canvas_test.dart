@@ -67,12 +67,12 @@ void main() {
       closeTo(1.75, 0.01),
     );
 
-    // Undo restores previous default (null -> 2.0")
+    // Undo restores previous AppSettings default (2.0")
     await tester.tap(find.byTooltip('Undo'));
     await tester.pumpAndSettle();
     expect(
-      container.read(studioSessionProvider).customization.sideSeamMm,
-      isNull,
+      mmToInch(container.read(studioSessionProvider).customization.sideSeamMm!),
+      closeTo(2.0, 0.01),
     );
 
     // Redo reapplies 1.75"

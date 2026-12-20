@@ -98,14 +98,18 @@ class TmMeasurementField extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Expanded(
-                      child: Text(
-                        valueText.isEmpty ? '—' : valueText,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: tmMetricStyle(
-                          color: readOnly ? c.inkSecondary : c.inkPrimary,
-                          fontSize: 18,
-                          mono: true,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          valueText.isEmpty ? '—' : valueText,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: tmMetricStyle(
+                            color: readOnly ? c.inkSecondary : c.inkPrimary,
+                            fontSize: 18,
+                            mono: true,
+                          ),
                         ),
                       ),
                     ),

@@ -47,15 +47,28 @@ class _CustomerLinkScreenState extends ConsumerState<CustomerLinkScreen> {
         );
         return;
       }
-      final created = await ref
-          .read(tailorRepositoryProvider)
-          .createCustomer(
-            name: _nameCtrl.text,
-            phone: _phoneCtrl.text,
-            notes: _notesCtrl.text,
-          );
-      notifier.setCustomer(customerId: created.id, customerName: created.name);
-      if (mounted) context.push('/studio/measurements');
+      try {
+        final created = await ref
+            .read(tailorRepositoryProvider)
+            .createCustomer(
+              name: _nameCtrl.text,
+              phone: _phoneCtrl.text,
+              notes: _notesCtrl.text,
+            );
+        if (!mounted) return;
+        notifier.setCustomer(
+          customerId: created.id,
+          customerName: created.name,
+        );
+        context.push('/studio/measurements');
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save customer. Please try again.'),
+          ),
+        );
+      }
     }
   }
 

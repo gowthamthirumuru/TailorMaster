@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
@@ -30,11 +31,39 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
   double _lightness = 0.62;
   ui.Image? _decodedFabric;
   String? _loadedPath;
+  int _decodeToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = ref.read(studioSessionProvider);
+      if (session.previewColorValue != null) {
+        final hsl = HSLColor.fromColor(Color(session.previewColorValue!));
+        setState(() {
+          _hue = hsl.hue;
+          _lightness = hsl.lightness.clamp(0.25, 0.90);
+        });
+      }
+      _ensureDecoded(session.fabricImagePath);
+    });
+  }
+
+  @override
+  void dispose() {
+    _decodeToken++;
+    _decodedFabric?.dispose();
+    _decodedFabric = null;
+    super.dispose();
+  }
 
   Future<void> _ensureDecoded(String? path) async {
     if (path == _loadedPath) return;
     _loadedPath = path;
+    final token = ++_decodeToken;
     if (path == null) {
+      _decodedFabric?.dispose();
       if (mounted) setState(() => _decodedFabric = null);
       return;
     }
@@ -42,9 +71,21 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
       final bytes = await File(path).readAsBytes();
       final codec = await ui.instantiateImageCodec(bytes, targetWidth: 512);
       final frame = await codec.getNextFrame();
-      if (mounted) setState(() => _decodedFabric = frame.image);
-    } catch (_) {
-      if (mounted) setState(() => _decodedFabric = null);
+      codec.dispose();
+      if (!mounted || token != _decodeToken) {
+        frame.image.dispose();
+        return;
+      }
+      final prev = _decodedFabric;
+      setState(() => _decodedFabric = frame.image);
+      prev?.dispose();
+    } catch (e) {
+      debugPrint('TailorMaster: failed to decode fabric image: $e');
+      if (mounted && token == _decodeToken) {
+        final prev = _decodedFabric;
+        setState(() => _decodedFabric = null);
+        prev?.dispose();
+      }
     }
   }
 
@@ -53,8 +94,24 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: source, maxWidth: 1024);
       if (picked == null) return;
-      ref.read(studioSessionProvider.notifier).setFabricImage(picked.path);
-      await _ensureDecoded(picked.path);
+      // Copy ephemeral image_picker file into persistent app storage so reloads never break.
+      var targetPath = picked.path;
+      try {
+        final docs = await getApplicationDocumentsDirectory();
+        final ext = picked.path.contains('.')
+            ? picked.path.substring(picked.path.lastIndexOf('.'))
+            : '.jpg';
+        final dest = File(
+          '${docs.path}${Platform.pathSeparator}fabric_${DateTime.now().millisecondsSinceEpoch}$ext',
+        );
+        await File(picked.path).copy(dest.path);
+        targetPath = dest.path;
+      } catch (e) {
+        debugPrint('TailorMaster: using original picked path: $e');
+      }
+      if (!mounted) return;
+      ref.read(studioSessionProvider.notifier).setFabricImage(targetPath);
+      await _ensureDecoded(targetPath);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -79,7 +136,9 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
         : Color(session.previewColorValue!);
 
     if (session.fabricImagePath != _loadedPath) {
-      _ensureDecoded(session.fabricImagePath);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ensureDecoded(session.fabricImagePath);
+      });
     }
 
     Widget sketchFor(SketchViewSide side) => Column(

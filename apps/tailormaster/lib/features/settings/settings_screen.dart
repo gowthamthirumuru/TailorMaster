@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/state/app_settings_provider.dart';
 import '../../core/theme/studio_themes.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/export_helpers.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/repositories/backup_service.dart';
 import '../../data/repositories/database_providers.dart';
@@ -34,10 +35,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _exportBackup() async {
     setState(() => _backupBusy = true);
     try {
+      final shareOrigin = shareOriginFor(context);
       final result = await ref.read(backupServiceProvider).exportZip();
       final ts = DateTime.now().toIso8601String().split('T').first;
       await SharePlus.instance.share(
         ShareParams(
+          sharePositionOrigin: shareOrigin,
           files: [
             XFile.fromData(
               result.bytes,

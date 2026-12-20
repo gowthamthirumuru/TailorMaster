@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../../../core/state/app_settings_provider.dart';
 import '../../../core/theme/projector_palettes.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../data/repositories/database_providers.dart';
 import '../../studio/step5_pattern_canvas/pattern_painter.dart';
 import '../output_draft_gate.dart';
 
@@ -51,6 +53,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
   void initState() {
     super.initState();
     _setWakelock(true);
+    _loadSavedCalibration();
   }
 
   @override
@@ -62,7 +65,61 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
   Future<void> _setWakelock(bool enable) async {
     try {
       await WakelockPlus.toggle(enable: enable);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TailorMaster: wakelock toggle($enable) failed: $e');
+    }
+  }
+
+  Future<void> _loadSavedCalibration() async {
+    try {
+      final saved = await ref
+          .read(tailorRepositoryProvider)
+          .getLatestProjectorCalibration();
+      if (saved == null || !mounted) return;
+      final raw = jsonDecode(saved.cornersJson);
+      if (raw is List && raw.length == 4) {
+        final loaded = <Offset>[];
+        for (final entry in raw) {
+          if (entry is Map && entry['x'] is num && entry['y'] is num) {
+            loaded.add(
+              Offset(
+                (entry['x'] as num).toDouble().clamp(-0.45, 0.45),
+                (entry['y'] as num).toDouble().clamp(-0.45, 0.45),
+              ),
+            );
+          }
+        }
+        if (loaded.length == 4) {
+          setState(() {
+            _dstNormOffsets = loaded;
+            _palette = ProjectorPaletteId.values.firstWhere(
+              (p) => p.name == saved.palette,
+              orElse: () => _palette,
+            );
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('TailorMaster: could not load projector calibration: $e');
+    }
+  }
+
+  Future<void> _persistCalibration() async {
+    try {
+      final cornersJson = jsonEncode([
+        for (final o in _dstNormOffsets) {'x': o.dx, 'y': o.dy},
+      ]);
+      await ref
+          .read(tailorRepositoryProvider)
+          .saveProjectorCalibration(
+            refWidthMm: 50.8,
+            refHeightMm: 50.8,
+            cornersJson: cornersJson,
+            palette: _palette.name,
+          );
+    } catch (e) {
+      debugPrint('TailorMaster: could not persist projector calibration: $e');
+    }
   }
 
   List<Offset> _baseCorners(Size size) {
@@ -102,6 +159,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
       (next.dy - base.dy) / size.height,
     );
     setState(() => _dstNormOffsets = copy);
+    _persistCalibration();
   }
 
   void _resetCalibration() {
@@ -117,6 +175,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
       _manualScale = 1.0;
       _calibrationError = null;
     });
+    _persistCalibration();
   }
 
   ({Matrix4 matrix, bool degenerate}) _computeHomography(Size size) {

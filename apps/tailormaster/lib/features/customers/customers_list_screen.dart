@@ -23,63 +23,68 @@ class _CustomersListScreenState extends ConsumerState<CustomersListScreen> {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
-
-    final ok = await showTmBottomSheet<bool>(
-      context: context,
-      title: 'New Customer',
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(TmSpace.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Full Name *',
-                border: OutlineInputBorder(),
+    try {
+      final ok = await showTmBottomSheet<bool>(
+        context: context,
+        title: 'New Customer',
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.all(TmSpace.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Full Name *',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: TmSpace.sm),
-            TextField(
-              controller: phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Phone (optional)',
-                border: OutlineInputBorder(),
+              const SizedBox(height: TmSpace.sm),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone (optional)',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: TmSpace.sm),
-            TextField(
-              controller: notesCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Notes (optional)',
-                border: OutlineInputBorder(),
+              const SizedBox(height: TmSpace.sm),
+              TextField(
+                controller: notesCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: TmSpace.md),
-            TmButton(
-              label: 'Save Customer',
-              fullWidth: true,
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
-                Navigator.of(ctx).pop(true);
-              },
-            ),
-          ],
+              const SizedBox(height: TmSpace.md),
+              TmButton(
+                label: 'Save Customer',
+                fullWidth: true,
+                onPressed: () {
+                  if (nameCtrl.text.trim().isEmpty) return;
+                  Navigator.of(ctx).pop(true);
+                },
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
 
-    if (ok != true || !mounted) return;
-    final created = await ref
-        .read(tailorRepositoryProvider)
-        .createCustomer(
-          name: nameCtrl.text,
-          phone: phoneCtrl.text,
-          notes: notesCtrl.text,
-        );
-    if (mounted) context.push('/customers/${created.id}');
+      if (ok != true || !mounted) return;
+      final created = await ref
+          .read(tailorRepositoryProvider)
+          .createCustomer(
+            name: nameCtrl.text,
+            phone: phoneCtrl.text,
+            notes: notesCtrl.text,
+          );
+      if (mounted) context.push('/customers/${created.id}');
+    } finally {
+      nameCtrl.dispose();
+      phoneCtrl.dispose();
+      notesCtrl.dispose();
+    }
   }
 
   @override

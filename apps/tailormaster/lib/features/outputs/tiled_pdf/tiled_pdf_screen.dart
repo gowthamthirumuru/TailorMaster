@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/responsive/breakpoints.dart';
 import '../../../core/state/app_settings_provider.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/utils/export_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/database_providers.dart';
 import '../output_draft_gate.dart';
@@ -77,6 +78,7 @@ class _TiledPdfScreenState extends ConsumerState<TiledPdfScreen> {
   Future<void> _sharePdf(PatternDocument doc, PdfTilePlan plan) async {
     setState(() => _busy = true);
     try {
+      final shareOrigin = shareOriginFor(context);
       final unit = ref.read(appSettingsProvider).displayUnit;
       final bytes = await generateTiledPatternPdf(
         document: doc,
@@ -88,6 +90,7 @@ class _TiledPdfScreenState extends ConsumerState<TiledPdfScreen> {
           '${_safeFileName(doc.title)}_${plan.paperSize.label}_100pct.pdf';
       await SharePlus.instance.share(
         ShareParams(
+          sharePositionOrigin: shareOrigin,
           files: [
             XFile.fromData(bytes, mimeType: 'application/pdf', name: fileName),
           ],
@@ -126,10 +129,7 @@ class _TiledPdfScreenState extends ConsumerState<TiledPdfScreen> {
     }
   }
 
-  String _safeFileName(String raw) => raw
-      .replaceAll(RegExp(r'[^\w\s-]+'), '')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), '_');
+  String _safeFileName(String raw) => sanitizeExportFilename(raw);
 
   @override
   Widget build(BuildContext context) {

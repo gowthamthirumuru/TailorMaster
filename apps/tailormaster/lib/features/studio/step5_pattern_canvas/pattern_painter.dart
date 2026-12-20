@@ -228,8 +228,11 @@ class PatternPainter extends CustomPainter {
         );
       }
 
-      // 6. Fold edges (long dash-dot)
+      // 6. Fold edges (long dash-dot; high-contrast on dark projector palettes)
       if (layers.showFold) {
+        final foldColor = isProj
+            ? projectorPalette!.cutLine
+            : TmCadColors.foldLine;
         for (final fold in piece.foldEdges) {
           final fp = Path()
             ..moveTo(toScreen(fold.start).dx, toScreen(fold.start).dy)
@@ -238,7 +241,7 @@ class PatternPainter extends CustomPainter {
             canvas,
             fp,
             Paint()
-              ..color = TmCadColors.foldLine
+              ..color = foldColor
               ..style = PaintingStyle.stroke
               ..strokeWidth = (2.0 * strokeScale).clamp(1.0, 4.0),
             dashLength: 10.0,
@@ -249,18 +252,22 @@ class PatternPainter extends CustomPainter {
 
       // 7. Darts & bust apex drill hole (ASTM 8 & 13)
       if (layers.showDarts) {
-        final dp = Paint()
+        final legPaint = Paint()
           ..color = dartColor
           ..style = PaintingStyle.stroke
           ..strokeWidth = (1.25 * strokeScale).clamp(0.8, 3.0);
+        final centerPaint = Paint()
+          ..color = dartColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (0.85 * strokeScale).clamp(0.6, 2.0);
         for (final dart in piece.darts) {
           final stop = dart.stitchStopPoint ?? dart.apex;
-          canvas.drawLine(toScreen(dart.legStart), toScreen(stop), dp);
-          canvas.drawLine(toScreen(dart.legEnd), toScreen(stop), dp);
+          canvas.drawLine(toScreen(dart.legStart), toScreen(stop), legPaint);
+          canvas.drawLine(toScreen(dart.legEnd), toScreen(stop), legPaint);
           canvas.drawLine(
             toScreen(dart.centerBase),
             toScreen(stop),
-            dp..strokeWidth = 0.9,
+            centerPaint,
           );
         }
         for (final hole in piece.drillHoles) {
@@ -277,7 +284,7 @@ class PatternPainter extends CustomPainter {
         }
       }
 
-      // 8. Notches (ASTM 4)
+      // 8. Notches (ASTM 4 — symmetric double & T-bar centerTick)
       if (layers.showNotches && mode != PatternRenderMode.thumbnail) {
         final np = Paint()
           ..color = cutColor
@@ -286,10 +293,15 @@ class PatternPainter extends CustomPainter {
         for (final notch in piece.notches) {
           final base = notch.position;
           final tip = notch.position + notch.inwardNormal * notch.depthMm;
-          canvas.drawLine(toScreen(base), toScreen(tip), np);
+          final tan = notch.inwardNormal.perpLeft * 2.2;
           if (notch.style == NotchStyle.double) {
-            final tan = notch.inwardNormal.perpLeft * 3.0;
             canvas.drawLine(toScreen(base + tan), toScreen(tip + tan), np);
+            canvas.drawLine(toScreen(base - tan), toScreen(tip - tan), np);
+          } else if (notch.style == NotchStyle.centerTick) {
+            canvas.drawLine(toScreen(base), toScreen(tip), np);
+            canvas.drawLine(toScreen(tip + tan), toScreen(tip - tan), np);
+          } else {
+            canvas.drawLine(toScreen(base), toScreen(tip), np);
           }
         }
       }
@@ -521,6 +533,9 @@ class PatternPainter extends CustomPainter {
       oldDelegate.focusPieceId != focusPieceId ||
       oldDelegate.highlightPath != highlightPath ||
       oldDelegate.highlightPoint != highlightPoint ||
+      oldDelegate.highlightLabel != highlightLabel ||
       oldDelegate.projectorPalette != projectorPalette ||
-      oldDelegate.strokeScale != strokeScale;
+      oldDelegate.strokeScale != strokeScale ||
+      oldDelegate.worldPaddingMm != worldPaddingMm ||
+      oldDelegate.accentColor != accentColor;
 }

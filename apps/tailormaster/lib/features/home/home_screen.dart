@@ -87,7 +87,12 @@ class HomeScreen extends ConsumerWidget {
                         child: _QuickActionCard(
                           icon: Icons.auto_awesome_outlined,
                           label: l10n.homeQuickSample,
-                          onTap: () => context.go('/studio'),
+                          onTap: () {
+                            ref
+                                .read(studioSessionProvider.notifier)
+                                .startNew(size: 36);
+                            context.push('/studio/style');
+                          },
                         ),
                       ),
                     ],
