@@ -39,7 +39,16 @@ double mmToCm(double value) => value / kMmPerCm;
 double mmToPt(double value) => value * kPtPerMm;
 
 /// Converts [value] in millimeters to integer HPGL plotter units.
-int mmToHpgl(double value) => (value * kHpglUnitsPerMm).round();
+int mmToHpgl(double value) {
+  if (!value.isFinite) {
+    throw ArgumentError.value(
+      value,
+      'value',
+      'Expected finite millimeter value.',
+    );
+  }
+  return (value * kHpglUnitsPerMm).round();
+}
 
 /// Converts a value expressed in [unit] into millimeters.
 double toMm(double value, DisplayUnit unit) => switch (unit) {

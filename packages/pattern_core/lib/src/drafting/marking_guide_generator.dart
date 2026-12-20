@@ -173,11 +173,10 @@ List<MarkingStep> generateMarkingSteps(
           MarkingStep(
             stepNumber: 4,
             pieceId: piece.id,
-            title: 'Mark All 3 Front Darts',
-            instruction:
-                'Draw Main Lower dart, Armhole dart, and Hook-Side dart all '
-                'aimed toward the apex dot — stop stitch lines 0.75"–1.25" '
-                'short of the apex for a smooth rounded bust.',
+            title: 'Mark All ${piece.darts.length} Front Darts',
+            instruction: piece.darts.length >= 4
+                ? 'Draw Main Lower dart, Armhole dart, Hook-Side dart, and Side-Seam dart all aimed toward the apex dot — stop stitch lines 0.75"–1.25" short of the apex for a smooth rounded bust.'
+                : 'Draw Main Lower dart, Armhole dart, and Hook-Side dart all aimed toward the apex dot — stop stitch lines 0.75"–1.25" short of the apex for a smooth rounded bust.',
             highlightPoint: piece.darts.isNotEmpty
                 ? piece.darts.first.stitchStopPoint
                 : apex,

@@ -79,9 +79,24 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
             padding: const EdgeInsets.all(TmSpace.sm),
             children: [
               SwitchListTile(
+                title: const Text('Cut Outline (ASTM 1)'),
+                value: _layers.showCut,
+                onChanged: (v) => toggle(_layers.copyWith(showCut: v)),
+              ),
+              SwitchListTile(
                 title: const Text('Stitch Line (ASTM 14)'),
                 value: _layers.showStitch,
                 onChanged: (v) => toggle(_layers.copyWith(showStitch: v)),
+              ),
+              SwitchListTile(
+                title: const Text('Fold Edges'),
+                value: _layers.showFold,
+                onChanged: (v) => toggle(_layers.copyWith(showFold: v)),
+              ),
+              SwitchListTile(
+                title: const Text('Piece Labels'),
+                value: _layers.showLabels,
+                onChanged: (v) => toggle(_layers.copyWith(showLabels: v)),
               ),
               SwitchListTile(
                 title: const Text('Seam Allowance Shading'),

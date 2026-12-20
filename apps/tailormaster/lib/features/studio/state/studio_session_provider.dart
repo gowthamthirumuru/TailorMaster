@@ -274,7 +274,10 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
   }
 
   void setFabricTileScale(double scale) {
-    state = state.copyWith(fabricTileScale: scale.clamp(0.4, 2.5));
+    state = state.copyWith(
+      fabricTileScale: scale.clamp(0.4, 2.5),
+      isDirty: true,
+    );
   }
 
   void clearPreviewFill() {
@@ -368,6 +371,7 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
   }
 
   void updateCustomization(BlouseCustomization next) {
+    if (next == state.customization) return;
     _bumpEdit();
     final history = [...state.undoStack, state.customization];
     final capped = history.length > 30

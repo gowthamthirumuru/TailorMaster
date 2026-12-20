@@ -14,8 +14,14 @@ double solveMonotonicBisection({
   double tolerance = 0.05,
   int maxIterations = 32,
 }) {
+  if (!min.isFinite || !max.isFinite || !target.isFinite) {
+    throw ArgumentError('Bisection inputs must be finite.');
+  }
   final vMin = evaluate(min);
   final vMax = evaluate(max);
+  if (!vMin.isFinite || !vMax.isFinite) {
+    return 0.5 * (min + max);
+  }
   final increasing = vMax >= vMin;
 
   if (increasing) {

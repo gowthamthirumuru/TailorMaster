@@ -6,10 +6,15 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze_and_test:
     name: Analyze & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -35,7 +40,7 @@ jobs:
         run: dart test packages/pattern_core
 
       - name: Analyze tailormaster app
-        run: flutter analyze apps/tailormaster
+        run: flutter analyze --fatal-infos apps/tailormaster
 
       - name: Test tailormaster app
         working-directory: apps/tailormaster

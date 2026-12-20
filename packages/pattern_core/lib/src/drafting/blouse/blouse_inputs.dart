@@ -165,6 +165,51 @@ class BlouseCustomization {
     paddedCups: paddedCups ?? this.paddedCups,
     cutGrain: cutGrain ?? this.cutGrain,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BlouseCustomization &&
+          frontDartDistanceMm == other.frontDartDistanceMm &&
+          middleDartHeightMm == other.middleDartHeightMm &&
+          middleDartHalfWidthMm == other.middleDartHalfWidthMm &&
+          frontNeckBroadMm == other.frontNeckBroadMm &&
+          backNeckBroadMm == other.backNeckBroadMm &&
+          frontHookSideHeightMm == other.frontHookSideHeightMm &&
+          pattiHookSideHeightMm == other.pattiHookSideHeightMm &&
+          pattiStitchSideHeightMm == other.pattiStitchSideHeightMm &&
+          sideSeamMm == other.sideSeamMm &&
+          hookSeamMm == other.hookSeamMm &&
+          topMarginMm == other.topMarginMm &&
+          bottomMarginMm == other.bottomMarginMm &&
+          armStitchHeightMm == other.armStitchHeightMm &&
+          shoulderShape == other.shoulderShape &&
+          includeFrontSeamAllowance == other.includeFrontSeamAllowance &&
+          includeBackSeamAllowance == other.includeBackSeamAllowance &&
+          paddedCups == other.paddedCups &&
+          cutGrain == other.cutGrain;
+
+  @override
+  int get hashCode => Object.hashAll([
+    frontDartDistanceMm,
+    middleDartHeightMm,
+    middleDartHalfWidthMm,
+    frontNeckBroadMm,
+    backNeckBroadMm,
+    frontHookSideHeightMm,
+    pattiHookSideHeightMm,
+    pattiStitchSideHeightMm,
+    sideSeamMm,
+    hookSeamMm,
+    topMarginMm,
+    bottomMarginMm,
+    armStitchHeightMm,
+    shoulderShape,
+    includeFrontSeamAllowance,
+    includeBackSeamAllowance,
+    paddedCups,
+    cutGrain,
+  ]);
 }
 
 /// Complete input specification handed to the drafting engine.

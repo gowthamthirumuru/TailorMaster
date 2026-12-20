@@ -195,8 +195,12 @@ class _GuidesScreenState extends State<GuidesScreen> {
   }
 
   Widget _buildMuslinTab(BuildContext context, TmColors c) {
-    final total = _validationSizes.length + _fitAuditItems.length;
-    final done = _checked.length.clamp(0, total);
+    final validKeys = <String>{
+      for (final s in _validationSizes) 'size_$s',
+      for (final item in _fitAuditItems) item.key,
+    };
+    final total = validKeys.length;
+    final done = _checked.intersection(validKeys).length;
 
     return ListView(
       padding: const EdgeInsets.all(TmSpace.md),

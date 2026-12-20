@@ -33,6 +33,8 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
   bool _includeDarts = true;
   bool _includeNotches = true;
   bool _includeGrain = true;
+  bool _includeFold = true;
+  bool _includeLabels = true;
   bool _busy = false;
 
   VectorExportResult _generate(PatternDocument doc) {
@@ -42,6 +44,8 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
       includeDarts: _includeDarts,
       includeNotches: _includeNotches,
       includeGrain: _includeGrain,
+      includeFold: _includeFold,
+      includeLabels: _includeLabels,
       flattenToleranceMm: _toleranceMm,
     );
     return switch (_format) {
@@ -103,8 +107,8 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
         final sizeKb = (utf8.encode(res.content).length / 1024.0)
             .toStringAsFixed(1);
         final cutLenM = (res.totalCutLengthMm / 1000.0).toStringAsFixed(2);
-        final previewText = res.content.length > 480
-            ? '${res.content.substring(0, 480)}\n...'
+        final previewText = res.content.runes.length > 480
+            ? '${String.fromCharCodes(res.content.runes.take(480))}\n...'
             : res.content;
 
         return Scaffold(
@@ -221,6 +225,18 @@ class _VectorExportScreenState extends ConsumerState<VectorExportScreen> {
                                 selected: _includeGrain,
                                 onSelected: (v) =>
                                     setState(() => _includeGrain = v),
+                              ),
+                              FilterChip(
+                                label: const Text('Fold (8)'),
+                                selected: _includeFold,
+                                onSelected: (v) =>
+                                    setState(() => _includeFold = v),
+                              ),
+                              FilterChip(
+                                label: const Text('Labels (1)'),
+                                selected: _includeLabels,
+                                onSelected: (v) =>
+                                    setState(() => _includeLabels = v),
                               ),
                             ],
                           ),

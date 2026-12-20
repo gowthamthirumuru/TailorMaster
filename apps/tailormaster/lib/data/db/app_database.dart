@@ -40,6 +40,17 @@ class AppDatabase extends _$AppDatabase {
       await customStatement(
         'CREATE INDEX IF NOT EXISTS idx_profiles_customer ON measurement_profiles(customer_id)',
       );
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_export_draft ON export_history(draft_id)',
+      );
+    },
+    onUpgrade: (m, from, to) async {
+      // Ready for schema v2+ migrations; currently on schema v1.
+      if (from < 2) {
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_export_draft ON export_history(draft_id)',
+        );
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

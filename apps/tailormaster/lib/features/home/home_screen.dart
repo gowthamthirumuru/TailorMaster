@@ -206,8 +206,8 @@ class HomeScreen extends ConsumerWidget {
             const TmBanner(
               tone: TmBannerTone.info,
               message:
-                  'Full interactive Size 28–46 presets arrive in Phase 3. '
-                  'All odd sizes auto-interpolate cleanly.',
+                  'Full interactive Size 28–46 presets are available inside '
+                  'Measurements. All odd sizes auto-interpolate cleanly.',
             ),
             const SizedBox(height: TmSpace.sm),
             SingleChildScrollView(

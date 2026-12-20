@@ -49,7 +49,7 @@ Future<T?> showTmBottomSheet<T>({
               ),
               const Divider(height: 1),
             ],
-            Flexible(child: builder(ctx)),
+            Flexible(child: SingleChildScrollView(child: builder(ctx))),
           ],
         ),
       ),

@@ -185,15 +185,20 @@ class _CustomerLinkScreenState extends ConsumerState<CustomerLinkScreen> {
                                       leading: CircleAvatar(
                                         backgroundColor: c.selectedTint,
                                         child: Text(
-                                          cust.name.isEmpty
+                                          cust.name.trim().isEmpty
                                               ? '?'
-                                              : cust.name[0].toUpperCase(),
+                                              : String.fromCharCode(
+                                                  cust.name.trim().runes.first,
+                                                ).toUpperCase(),
                                           style: TextStyle(color: c.primary),
                                         ),
                                       ),
                                       title: Text(cust.name),
                                       subtitle: Text(
-                                        cust.phone ?? cust.customerCode,
+                                        (cust.phone != null &&
+                                                cust.phone!.isNotEmpty)
+                                            ? cust.phone!
+                                            : cust.customerCode,
                                       ),
                                       trailing: const Icon(
                                         Icons.arrow_forward_ios,

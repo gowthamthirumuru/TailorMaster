@@ -140,18 +140,43 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Export & Share .DXF'), 200);
+    final listScroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Export & Share .DXF'),
+      200,
+      scrollable: listScroll,
+    );
     expect(find.text('Export & Share .DXF'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('.svg'), -200);
+    await tester.scrollUntilVisible(
+      find.text('.svg'),
+      -200,
+      scrollable: listScroll,
+    );
+    await tester.ensureVisible(find.text('.svg'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('.svg'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Export & Share .SVG'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Export & Share .SVG'),
+      200,
+      scrollable: listScroll,
+    );
     expect(find.text('Export & Share .SVG'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('.plt'), -200);
+    await tester.scrollUntilVisible(
+      find.text('.plt'),
+      -200,
+      scrollable: listScroll,
+    );
+    await tester.ensureVisible(find.text('.plt'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('.plt'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Export & Share .PLT'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Export & Share .PLT'),
+      200,
+      scrollable: listScroll,
+    );
     expect(find.text('Export & Share .PLT'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

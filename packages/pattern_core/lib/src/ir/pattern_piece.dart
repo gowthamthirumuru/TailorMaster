@@ -62,7 +62,9 @@ class PatternPiece {
   final Vec2? labelPosition;
 
   String get cutInstruction {
-    if (isCutOnFold) return 'CUT $cutQuantity ON FOLD';
+    if (isCutOnFold) {
+      return cutQuantity == 1 ? 'CUT 1 ON FOLD' : 'CUT $cutQuantity (ON FOLD)';
+    }
     if (isMirroredPair) return 'CUT $cutQuantity (MIRROR PAIR)';
     return 'CUT $cutQuantity';
   }

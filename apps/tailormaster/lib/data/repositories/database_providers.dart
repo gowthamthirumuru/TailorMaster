@@ -18,28 +18,31 @@ final backupServiceProvider = Provider<BackupService>(
   (ref) => BackupService(ref.watch(appDatabaseProvider)),
 );
 
-final customersStreamProvider = StreamProvider.family<List<Customer>, String>(
-  (ref, query) =>
-      ref.watch(tailorRepositoryProvider).watchCustomers(query: query),
-);
+final customersStreamProvider = StreamProvider.autoDispose
+    .family<List<Customer>, String>(
+      (ref, query) =>
+          ref.watch(tailorRepositoryProvider).watchCustomers(query: query),
+    );
 
-final draftsStreamProvider = StreamProvider.family<List<PatternDraft>, String>(
-  (ref, query) => ref.watch(tailorRepositoryProvider).watchDrafts(query: query),
-);
+final draftsStreamProvider = StreamProvider.autoDispose
+    .family<List<PatternDraft>, String>(
+      (ref, query) =>
+          ref.watch(tailorRepositoryProvider).watchDrafts(query: query),
+    );
 
-final recentDraftsProvider = StreamProvider<List<PatternDraft>>(
+final recentDraftsProvider = StreamProvider.autoDispose<List<PatternDraft>>(
   (ref) => ref.watch(tailorRepositoryProvider).watchDrafts(limit: 5),
 );
 
-final customerProfilesProvider =
-    StreamProvider.family<List<MeasurementProfile>, String>(
+final customerProfilesProvider = StreamProvider.autoDispose
+    .family<List<MeasurementProfile>, String>(
       (ref, customerId) => ref
           .watch(tailorRepositoryProvider)
           .watchProfilesForCustomer(customerId),
     );
 
-final customerDraftsProvider =
-    StreamProvider.family<List<PatternDraft>, String>(
+final customerDraftsProvider = StreamProvider.autoDispose
+    .family<List<PatternDraft>, String>(
       (ref, customerId) => ref
           .watch(tailorRepositoryProvider)
           .watchDraftsForCustomer(customerId),

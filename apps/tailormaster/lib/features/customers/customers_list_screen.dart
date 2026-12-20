@@ -158,9 +158,11 @@ class _CustomersListScreenState extends ConsumerState<CustomersListScreen> {
                           leading: CircleAvatar(
                             backgroundColor: c.selectedTint,
                             child: Text(
-                              cust.name.isEmpty
+                              cust.name.trim().isEmpty
                                   ? '?'
-                                  : cust.name[0].toUpperCase(),
+                                  : String.fromCharCode(
+                                      cust.name.trim().runes.first,
+                                    ).toUpperCase(),
                               style: TextStyle(
                                 color: c.primary,
                                 fontWeight: FontWeight.w700,
@@ -171,7 +173,8 @@ class _CustomersListScreenState extends ConsumerState<CustomersListScreen> {
                           subtitle: Text(
                             [
                               cust.customerCode,
-                              if (cust.phone != null) cust.phone!,
+                              if (cust.phone != null && cust.phone!.isNotEmpty)
+                                cust.phone!,
                             ].join(' · '),
                           ),
                           trailing: const Icon(

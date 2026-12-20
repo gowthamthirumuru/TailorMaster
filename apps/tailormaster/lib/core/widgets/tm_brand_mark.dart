@@ -14,18 +14,20 @@ class TmBrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.tmColors;
     final bg = inverted ? Colors.white.withValues(alpha: 0.14) : c.primary;
-    final stroke = inverted ? Colors.white : Colors.white;
+    const stroke = Colors.white;
     final accent = c.accent;
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(size * 0.24),
-      ),
-      child: CustomPaint(
-        painter: _BrandMarkPainter(stroke: stroke, accent: accent),
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(size * 0.24),
+        ),
+        child: CustomPaint(
+          painter: _BrandMarkPainter(stroke: stroke, accent: accent),
+        ),
       ),
     );
   }

@@ -73,8 +73,8 @@ class BackupService {
             'name': c.name,
             'phone': c.phone,
             'notes': c.notes,
-            'createdAt': c.createdAt.toIso8601String(),
-            'updatedAt': c.updatedAt.toIso8601String(),
+            'createdAt': c.createdAt.toUtc().toIso8601String(),
+            'updatedAt': c.updatedAt.toUtc().toIso8601String(),
           },
       ],
       'measurementProfiles': [
@@ -88,8 +88,8 @@ class BackupService {
             'source': p.source,
             'measurementsJson': p.measurementsJson,
             'notes': p.notes,
-            'createdAt': p.createdAt.toIso8601String(),
-            'updatedAt': p.updatedAt.toIso8601String(),
+            'createdAt': p.createdAt.toUtc().toIso8601String(),
+            'updatedAt': p.updatedAt.toUtc().toIso8601String(),
           },
       ],
       'patternDrafts': [
@@ -108,8 +108,8 @@ class BackupService {
             'previewConfigJson': d.previewConfigJson,
             'markingProgressJson': d.markingProgressJson,
             'thumbnailSvg': d.thumbnailSvg,
-            'createdAt': d.createdAt.toIso8601String(),
-            'updatedAt': d.updatedAt.toIso8601String(),
+            'createdAt': d.createdAt.toUtc().toIso8601String(),
+            'updatedAt': d.updatedAt.toUtc().toIso8601String(),
           },
       ],
       'projectorCalibrations': [
@@ -121,7 +121,7 @@ class BackupService {
             'refHeightMm': k.refHeightMm,
             'cornersJson': k.cornersJson,
             'palette': k.palette,
-            'updatedAt': k.updatedAt.toIso8601String(),
+            'updatedAt': k.updatedAt.toUtc().toIso8601String(),
           },
       ],
       'exportHistory': [
@@ -132,7 +132,7 @@ class BackupService {
             'format': e.format,
             'settingsJson': e.settingsJson,
             'filePath': e.filePath,
-            'createdAt': e.createdAt.toIso8601String(),
+            'createdAt': e.createdAt.toUtc().toIso8601String(),
           },
       ],
     };
