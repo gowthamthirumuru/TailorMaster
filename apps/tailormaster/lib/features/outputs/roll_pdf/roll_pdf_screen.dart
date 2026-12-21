@@ -13,6 +13,7 @@ import '../../../core/utils/export_helpers.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../data/repositories/database_providers.dart';
 import '../output_draft_gate.dart';
+import '../tiled_pdf/tiled_pdf_renderer.dart';
 import 'roll_pdf_renderer.dart';
 
 /// Output #3 — Continuous nested Roll PDF (`A0` / `24"` / `36"` / `44"` / `60"`)
@@ -103,6 +104,24 @@ class _RollPdfScreenState extends ConsumerState<RollPdfScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Could not share roll PDF: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _printRulerTest() async {
+    setState(() => _busy = true);
+    try {
+      await Printing.layoutPdf(
+        name: 'TailorMaster_1Min_Ruler_Test.pdf',
+        onLayout: (_) => generateCalibrationRulerPdf(),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open ruler test: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -280,6 +299,12 @@ class _RollPdfScreenState extends ConsumerState<RollPdfScreen> {
               variant: TmButtonVariant.secondary,
               fullWidth: true,
               onPressed: _busy ? null : () => _share(doc, layout),
+            ),
+            const SizedBox(height: TmSpace.xs),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _printRulerTest,
+              icon: const Icon(Icons.straighten_rounded, size: 18),
+              label: const Text('1-Minute Ruler Test (2"×2" / 5×5 cm)'),
             ),
           ],
         );

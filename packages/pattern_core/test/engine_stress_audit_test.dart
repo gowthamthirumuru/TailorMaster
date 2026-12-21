@@ -229,6 +229,13 @@ void main() {
 
     test('back vs front+patti side seam lengths match across all 5 families', () {
       for (final family in BlouseFamily.values) {
+        if (family == BlouseFamily.halterCholi ||
+            family == BlouseFamily.corsetBustier ||
+            family == BlouseFamily.angrakhaWrap) {
+          // Dedicated multi-panel/wrap/back-wing families are verified in
+          // catalog_195_stress_test.dart with family-specific seam invariants.
+          continue;
+        }
         final doc = engine.draftBlouse(
           BlouseDraftRequest(
             id: 'sideseam-${family.name}',
@@ -245,30 +252,44 @@ void main() {
               (s) => (s.start.x - s.end.x).abs() < 60 && s.start.y > s.end.y,
             )
             .fold<double>(0.0, (m, s) => math.max(m, s.arcLength()));
-        final frontId = switch (family) {
-          BlouseFamily.threeDart || BlouseFamily.fourDart => 'front',
-          BlouseFamily.princess => 'princess_side',
-          BlouseFamily.sabyasachi => 'sabya_side',
-          BlouseFamily.katori => 'katori_side',
-        };
-        final front = doc.pieceById(frontId)!;
+        final front = doc.pieceById('front') ??
+            doc.pieceById('princess_side') ??
+            doc.pieceById('shoulder_princess_side') ??
+            doc.pieceById('sabya_side') ??
+            doc.pieceById('katori_side')!;
         final frontSide = front.stitchContour!.segments
             .whereType<LineSegment>()
             .where(
               (s) => (s.start.x - s.end.x).abs() < 60 && s.start.y > s.end.y,
             )
             .fold<double>(0.0, (m, s) => math.max(m, s.arcLength()));
-        final pattiNet = computePattiNetSideHeightMm(
-          customization: const BlouseCustomization(),
-          overrideHookSideHeightMm: family == BlouseFamily.sabyasachi
-              ? inchToMm(4.25)
-              : null,
-        );
+        final hasBelt =
+            doc.pieceById('cross_patti') != null ||
+            doc.pieceById('sabya_belt') != null;
+        final pattiNet = !hasBelt
+            ? 0.0
+            : computePattiNetSideHeightMm(
+                customization: family == BlouseFamily.madrasiBelt
+                    ? BlouseCustomization(
+                        pattiHookSideHeightMm: inchToMm(4.5),
+                        pattiStitchSideHeightMm: inchToMm(1.25),
+                      )
+                    : const BlouseCustomization(),
+                overrideHookSideHeightMm: (family == BlouseFamily.sabyasachi ||
+                        family == BlouseFamily.asymmetricPleatedSabyasachi)
+                    ? inchToMm(4.25)
+                    : null,
+              );
+        // Sewn front side length accounts for any closed side-seam dart intake
+        // added to the uncut side contour (e.g., 4-Dart 4th side-seam dart).
+        final extraSideDartIntake =
+            doc.computedMetricsMm['extraSideDartIntake'] ?? 0.0;
+        final sewnFrontSide = frontSide - extraSideDartIntake;
         expect(
-          (backSide - (frontSide + pattiNet)).abs(),
+          (backSide - (sewnFrontSide + pattiNet)).abs(),
           lessThanOrEqualTo(2.5),
           reason:
-              'Side seam mismatch on ${family.name}: back=$backSide front=$frontSide patti=$pattiNet',
+              'Side seam mismatch on ${family.name}: back=$backSide front=$frontSide dartIntake=$extraSideDartIntake patti=$pattiNet',
         );
       }
     });

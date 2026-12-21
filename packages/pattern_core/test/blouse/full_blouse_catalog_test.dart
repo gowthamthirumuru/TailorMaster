@@ -42,7 +42,7 @@ void main() {
             }
           }
         }
-        expect(draftsChecked, 5 * 2 * 7);
+        expect(draftsChecked, BlouseFamily.values.length * 2 * 7);
       },
     );
 
@@ -125,7 +125,7 @@ void main() {
         );
         expect(doc.hasErrors, isFalse, reason: 'Failed on neck ${neck.name}');
       }
-      expect(BasicNeckStyle.values, hasLength(14));
+      expect(BasicNeckStyle.values, hasLength(48));
     });
 
     test(
@@ -144,10 +144,25 @@ void main() {
             isFalse,
             reason: 'Failed on sleeve ${sleeve.name}',
           );
-          final slv = doc.pieceById('sleeve')!;
-          expect(slv.boundingBox().width, greaterThan(150));
+          final slv = doc.pieceById('sleeve');
+          if (slv != null) {
+            expect(slv.boundingBox().width, greaterThan(150));
+          } else {
+            expect(
+              doc.pieces.any(
+                (p) =>
+                    p.id.contains('strap') ||
+                    p.id.contains('facing') ||
+                    p.id.contains('drape') ||
+                    p.id.contains('cape') ||
+                    p.id.contains('flounce'),
+              ),
+              isTrue,
+              reason: 'Missing companion sleeve piece for ${sleeve.name}',
+            );
+          }
         }
-        expect(BasicSleeveStyle.values, hasLength(10));
+        expect(BasicSleeveStyle.values, hasLength(42));
       },
     );
   });

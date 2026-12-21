@@ -10,7 +10,7 @@ import 'package:tailormaster/data/repositories/database_providers.dart';
 
 void main() {
   Future<SharedPreferences> onboardedPrefs() async {
-    SharedPreferences.setMockInitialValues({'tm_onboarding_completed': true});
+    SharedPreferences.setMockInitialValues({'tm_auth_mode': 'guest'});
     return SharedPreferences.getInstance();
   }
 
@@ -86,9 +86,22 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Atelier Crimson'));
+    await tester.scrollUntilVisible(
+      find.text('cm'),
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('cm'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Atelier Crimson'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Atelier Crimson'));
     await tester.pumpAndSettle();
 
     expect(prefs.getString('tm_theme_id'), StudioThemeId.atelierCrimson.name);

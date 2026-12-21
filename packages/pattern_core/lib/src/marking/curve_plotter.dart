@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../ir/contour_path.dart';
+import '../math/tailor_fractions.dart';
 import '../math/units.dart';
 import '../math/vec2.dart';
 import 'marking_models.dart';
@@ -77,6 +78,7 @@ List<CurvePlotPoint> sampleCurvePlotPoints({
   required String offsetPosWord,
   required String offsetNegWord,
   required DisplayUnit unit,
+  bool useFractions = false,
   MarkingPrecision precision = MarkingPrecision.standard,
   int? fixedInteriorCount,
   String tagPrefix = '',
@@ -170,7 +172,8 @@ List<CurvePlotPoint> sampleCurvePlotPoints({
 
   final cornerSet = cornerIndices.toSet();
   final finalIndices = selectedIdx.toList()..sort();
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) =>
+      formatDisplayMeasurement(mm, unit, useFractions: useFractions);
 
   final out = <CurvePlotPoint>[];
   for (var n = 0; n < finalIndices.length; n++) {

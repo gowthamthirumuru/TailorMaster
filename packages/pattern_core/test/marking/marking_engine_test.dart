@@ -173,7 +173,8 @@ void main() {
               measurements: standardBlouseMeasurementsForSize(38),
             ),
           );
-          final slv = markEngine.generate(doc).pieceById('sleeve')!;
+          final slv = markEngine.generate(doc).pieceById('sleeve');
+          if (slv == null) continue;
           expect(slv.steps, hasLength(5));
           final hemStep = slv.steps[1];
           if (style == BasicSleeveStyle.bell ||

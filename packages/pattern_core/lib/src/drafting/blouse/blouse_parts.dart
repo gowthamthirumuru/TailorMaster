@@ -208,7 +208,7 @@ PatternPiece buildSharedBackPiece({
 
 /// Shared contoured Cross Patti / Yoke Belt builder reused by 3-Dart, 4-Dart,
 /// Princess (optional), Katori, and Sabyasachi blouses.
-({PatternPiece piece, double netCurveLenMm}) buildSharedCrossPattiPiece({
+({PatternPiece piece, double netCurveLenMm, double netStitchCurveLenMm}) buildSharedCrossPattiPiece({
   required BlouseDraftRequest request,
   required BlouseDerivedMetrics metrics,
   required double sideSeam,
@@ -217,10 +217,9 @@ PatternPiece buildSharedBackPiece({
   String id = 'cross_patti',
   String name = 'Cross Patti',
   double? overrideHookSideHeightMm,
+  double? targetTopStitchArcMm,
 }) {
   final c = request.customization;
-  final pattiLen =
-      metrics.effectiveWaistMm / 4.0 + sideSeam + placket + inchToMm(0.5);
   final hookSideH = math.max(
     inchToMm(1.5),
     overrideHookSideHeightMm ?? c.pattiHookSideHeightMm ?? inchToMm(4.0),
@@ -234,6 +233,41 @@ PatternPiece buildSharedBackPiece({
     inchToMm(1.25),
     math.min(hookSideH, hookSideH - stitchDip * 0.25),
   );
+  final joinMargin = math.min(inchToMm(0.5), endH * 0.25);
+
+  CubicBezier stitchCurveFor(double lenMm) {
+    final srX = math.max(placket + inchToMm(1.0), lenMm - sideSeam);
+    return CubicBezier(
+      Vec2(placket, hookSideH - joinMargin),
+      Vec2(
+        placket + (srX - placket) * 0.35,
+        hookSideH - stitchDip * 0.72 - joinMargin,
+      ),
+      Vec2(
+        placket + (srX - placket) * 0.70,
+        hookSideH - stitchDip * 0.48 - joinMargin,
+      ),
+      Vec2(srX, endH - joinMargin),
+    );
+  }
+
+  double pattiLen =
+      metrics.effectiveWaistMm / 4.0 + sideSeam + placket + inchToMm(0.5);
+  if (targetTopStitchArcMm != null && targetTopStitchArcMm > inchToMm(2.0)) {
+    // Solve exact patti length so net STITCH top curve matches Front net lower
+    // stitch curve within <= 0.2 mm across all sizes 28"-46"!
+    var lo = sideSeam + placket + inchToMm(2.0);
+    var hi = math.max(lo + inchToMm(2.0), targetTopStitchArcMm + sideSeam + placket + inchToMm(2.5));
+    for (var iter = 0; iter < 24; iter++) {
+      final mid = (lo + hi) * 0.5;
+      if (stitchCurveFor(mid).arcLength() < targetTopStitchArcMm) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    pattiLen = (lo + hi) * 0.5;
+  }
 
   final topCurve = CubicBezier(
     Vec2(0, hookSideH),
@@ -242,20 +276,8 @@ PatternPiece buildSharedBackPiece({
     Vec2(pattiLen, endH),
   );
 
-  final joinMargin = math.min(inchToMm(0.5), endH * 0.25);
   final stitchRightX = math.max(placket + inchToMm(1.0), pattiLen - sideSeam);
-  final stitchTopCurve = CubicBezier(
-    Vec2(placket, hookSideH - joinMargin),
-    Vec2(
-      placket + (stitchRightX - placket) * 0.35,
-      hookSideH - stitchDip * 0.72 - joinMargin,
-    ),
-    Vec2(
-      placket + (stitchRightX - placket) * 0.70,
-      hookSideH - stitchDip * 0.48 - joinMargin,
-    ),
-    Vec2(stitchRightX, endH - joinMargin),
-  );
+  final stitchTopCurve = stitchCurveFor(pattiLen);
 
   final raw = PatternPiece(
     id: id,
@@ -305,7 +327,11 @@ PatternPiece buildSharedBackPiece({
   final rotated = raw.rotated(math.pi / 2.0);
   final box = rotated.boundingBox();
   final placed = rotated.translated(origin - Vec2(box.minX, box.minY));
-  return (piece: placed, netCurveLenMm: topCurve.arcLength());
+  return (
+    piece: placed,
+    netCurveLenMm: topCurve.arcLength(),
+    netStitchCurveLenMm: stitchTopCurve.arcLength(),
+  );
 }
 
 /// Returns the net effective side-seam height (excluding top/bottom 0.5" join

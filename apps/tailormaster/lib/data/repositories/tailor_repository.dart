@@ -219,6 +219,9 @@ class TailorRepository {
       sleeveStyle: request.sleeveStyle,
       frontNeckStyle: request.frontNeckStyle,
       backNeckStyle: request.backNeckStyle,
+      collarStyle: request.collarStyle,
+      backDropStyle: request.backDropStyle,
+      patchStyle: request.patchStyle,
       fitPresetId: request.fitPreset.id,
       presetSize: presetSize,
     );
@@ -312,6 +315,79 @@ class TailorRepository {
               formulaVersion: source.formulaVersion,
               selectedComponentsJson: source.selectedComponentsJson,
               measurementsSnapshotJson: source.measurementsSnapshotJson,
+              overridesJson: source.overridesJson,
+              previewConfigJson: source.previewConfigJson,
+              markingProgressJson: '[]',
+              thumbnailSvg: Value(source.thumbnailSvg),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      return (_db.select(
+        _db.patternDrafts,
+      )..where((t) => t.id.equals(newId))).getSingle();
+    });
+  }
+
+  /// Duplicates [source] and proportionally grades all primary blouse girths
+  /// by [sizeDeltaInches] (typically `+2` for one size up or `-2` for down).
+  Future<PatternDraft> duplicateAndGradeDraft(
+    PatternDraft source,
+    int sizeDeltaInches,
+  ) async {
+    final now = DateTime.now();
+    final newId = _uuid.v4();
+    final decoded = decodeBlouseMeasurements(source.measurementsSnapshotJson);
+    final step = sizeDeltaInches.toDouble();
+    final graded = decoded.copyWith(
+      centerChestMm: (decoded.centerChestMm + inchToMm(step)).clamp(
+        inchToMm(26),
+        inchToMm(54),
+      ),
+      upperChestMm: (decoded.upperChestMm + inchToMm(step)).clamp(
+        inchToMm(25),
+        inchToMm(52),
+      ),
+      waistMm: (decoded.waistMm + inchToMm(step)).clamp(
+        inchToMm(22),
+        inchToMm(48),
+      ),
+      armholeRoundMm: (decoded.armholeRoundMm + inchToMm(step * 0.35)).clamp(
+        inchToMm(12),
+        inchToMm(24),
+      ),
+      fullShoulderMm: (decoded.fullShoulderMm + inchToMm(step * 0.15)).clamp(
+        inchToMm(11),
+        inchToMm(20),
+      ),
+      sleeveRoundMm: (decoded.sleeveRoundMm + inchToMm(step * 0.25)).clamp(
+        inchToMm(8),
+        inchToMm(20),
+      ),
+      middleHandRoundMm:
+          (decoded.middleHandRoundMm + inchToMm(step * 0.25)).clamp(
+            inchToMm(9),
+            inchToMm(22),
+          ),
+      frontDartPointMm: (decoded.frontDartPointMm + inchToMm(step * 0.12))
+          .clamp(inchToMm(7.5), inchToMm(13.5)),
+    );
+    final sign = sizeDeltaInches >= 0 ? '+$sizeDeltaInches"' : '$sizeDeltaInches"';
+    final baseTitle = source.title.replaceFirst(RegExp(r'\s*\(Copy\)$'), '');
+    return _db.transaction(() async {
+      await _db
+          .into(_db.patternDrafts)
+          .insert(
+            PatternDraftsCompanion.insert(
+              id: newId,
+              title: '$baseTitle (Graded $sign)',
+              customerId: Value(source.customerId),
+              measurementProfileId: Value(source.measurementProfileId),
+              garmentCategory: Value(source.garmentCategory),
+              templateId: source.templateId,
+              formulaVersion: source.formulaVersion,
+              selectedComponentsJson: source.selectedComponentsJson,
+              measurementsSnapshotJson: encodeBlouseMeasurements(graded),
               overridesJson: source.overridesJson,
               previewConfigJson: source.previewConfigJson,
               markingProgressJson: '[]',

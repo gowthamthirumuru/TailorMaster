@@ -139,6 +139,9 @@ String encodeSelectedComponents({
   required BasicSleeveStyle sleeveStyle,
   required BasicNeckStyle frontNeckStyle,
   required BasicNeckStyle backNeckStyle,
+  CollarStyle collarStyle = CollarStyle.none,
+  BackDropStyle backDropStyle = BackDropStyle.none,
+  PatchStyle patchStyle = PatchStyle.none,
   required String fitPresetId,
   String? presetSize,
 }) => jsonEncode({
@@ -148,6 +151,9 @@ String encodeSelectedComponents({
   'sleeveStyle': sleeveStyle.name,
   'frontNeckStyle': frontNeckStyle.name,
   'backNeckStyle': backNeckStyle.name,
+  'collarStyle': collarStyle.name,
+  'backDropStyle': backDropStyle.name,
+  'patchStyle': patchStyle.name,
   'fitPresetId': fitPresetId,
   'presetSize': presetSize,
 });

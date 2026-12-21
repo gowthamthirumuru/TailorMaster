@@ -88,8 +88,11 @@ void main() {
       expect(find.text('Step 2 of 6'), findsOneWidget);
       expect(find.textContaining(' in'), findsWidgets);
 
-      // Toggle unit to cm
+      // Toggle unit cycle: in -> tailor fractions (⅛") -> cm
       await tester.tap(find.text('in'));
+      await tester.pumpAndSettle();
+      expect(find.text('⅛"'), findsOneWidget);
+      await tester.tap(find.text('⅛"'));
       await tester.pumpAndSettle();
       expect(find.text('cm'), findsOneWidget);
       expect(find.textContaining(' cm'), findsWidgets);

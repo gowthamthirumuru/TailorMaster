@@ -9,6 +9,8 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/state/app_settings_provider.dart';
+import '../../core/state/auth_session_provider.dart';
+import '../../core/state/shop_profile_provider.dart';
 import '../../core/theme/studio_themes.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/export_helpers.dart';
@@ -19,9 +21,10 @@ import '../../l10n/app_localizations.dart';
 import '../outputs/tiled_pdf/tiled_pdf_renderer.dart';
 import '../studio/state/studio_session_provider.dart';
 
-/// Settings screen providing live unit switching, default side seam margin,
-/// all 7 studio color themes, printer calibration, local `.zip` backup/restore,
-/// and in-app tailoring & muslin fit-validation guides.
+/// Complete persistent Settings & Boutique Configuration hub.
+///
+/// Every setting writes immediately to [SharedPreferences] so preferences
+/// remain identical across app restarts and device reboots.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -108,8 +111,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final summary = await ref
           .read(backupServiceProvider)
           .restoreFromZip(bytes);
-      // Reset in-memory session & cached DB providers so no pre-restore IDs
-      // remain active to overwrite or trigger FK errors against restored rows.
       if (!mounted) return;
       ref.invalidate(studioSessionProvider);
       ref.invalidate(recentDraftsProvider);
@@ -142,12 +143,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _confirmSignOut() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign Out?'),
+        content: const Text(
+          'Your saved customers, drafts, shop profile, and settings will stay '
+          'safely on this device. You can sign back in anytime.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(authSessionProvider.notifier).signOut();
+    }
+  }
+
+  Future<void> _confirmResetDefaults() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset Preferences?'),
+        content: const Text(
+          'Resets units, margins, theme, and output toggles back to defaults. '
+          'Customers, drafts, and your Shop Profile are NOT deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(appSettingsProvider.notifier).resetDefaults();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('App preferences reset to defaults.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = context.tmColors;
     final settings = ref.watch(appSettingsProvider);
     final notifier = ref.read(appSettingsProvider.notifier);
+    final auth = ref.watch(authSessionProvider);
+    final profile = ref.watch(shopProfileProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
@@ -157,30 +217,153 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(TmSpace.md),
             children: [
+              // 1. Account & Shop Profile
+              Text('Account & Shop Profile', style: context.tmText.titleMedium),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: auth.isGuest
+                    ? Padding(
+                        padding: const EdgeInsets.all(TmSpace.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.person_outline_rounded,
+                                  color: c.primary,
+                                ),
+                                const SizedBox(width: TmSpace.xs),
+                                Expanded(
+                                  child: Text(
+                                    'Guest Mode',
+                                    style: context.tmText.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sign in or create a tailor account to add your Shop Name, Phone, and branded Order Cards.',
+                              style: context.tmText.bodySmall?.copyWith(
+                                color: c.inkSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: TmSpace.sm),
+                            TmButton(
+                              label: 'Sign In / Set Up Shop',
+                              icon: Icons.login_rounded,
+                              fullWidth: true,
+                              onPressed: () =>
+                                  ref.read(authSessionProvider.notifier).signOut(),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: c.selectedTint,
+                              child: Icon(
+                                Icons.storefront_outlined,
+                                color: c.primary,
+                              ),
+                            ),
+                            title: Text(
+                              profile.hasBranding
+                                  ? profile.shopName
+                                  : 'Your Boutique',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              [
+                                if (profile.ownerName.isNotEmpty)
+                                  profile.ownerName,
+                                if (profile.city.isNotEmpty) profile.city,
+                                if (auth.identifier != null) auth.identifier!,
+                              ].join(' · '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: TextButton(
+                              onPressed: () =>
+                                  context.push('/settings/shop-profile'),
+                              child: const Text('Edit'),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: Icon(Icons.logout_rounded, color: c.error),
+                            title: Text(
+                              'Sign Out / Switch Account',
+                              style: TextStyle(color: c.error),
+                            ),
+                            onTap: _confirmSignOut,
+                          ),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: TmSpace.lg),
+
+              // 2. Drafting & Measurement Defaults
               Text(
-                l10n.settingsUnitsSection,
+                'Drafting & Measurement Defaults',
                 style: context.tmText.titleMedium,
               ),
               const SizedBox(height: TmSpace.xs),
               Card(
                 child: Column(
                   children: [
-                    ListTile(
-                      title: Text(l10n.settingsUnitLabel),
-                      trailing: SegmentedButton<DisplayUnit>(
-                        segments: const [
-                          ButtonSegment(
-                            value: DisplayUnit.inches,
-                            label: Text('in'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TmSpace.md,
+                        vertical: TmSpace.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.settingsUnitLabel,
+                            style: context.tmText.titleSmall,
                           ),
-                          ButtonSegment(
-                            value: DisplayUnit.centimeters,
-                            label: Text('cm'),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Preview: ${formatWithDisplayFormat(inchToMm(10.25), settings.displayFormat)} '
+                            '· ${settings.displayFormat.label}',
+                            style: context.tmText.bodySmall?.copyWith(
+                              color: c.inkSecondary,
+                              fontFamily: 'JetBrainsMono',
+                            ),
+                          ),
+                          const SizedBox(height: TmSpace.xs),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<MeasurementDisplayFormat>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: MeasurementDisplayFormat.inchesDecimal,
+                                  label: Text('in'),
+                                ),
+                                ButtonSegment(
+                                  value: MeasurementDisplayFormat.inchesFraction,
+                                  label: Text('⅛" Tape'),
+                                ),
+                                ButtonSegment(
+                                  value: MeasurementDisplayFormat.centimeters,
+                                  label: Text('cm'),
+                                ),
+                              ],
+                              selected: {settings.displayFormat},
+                              onSelectionChanged: (s) =>
+                                  notifier.setDisplayFormat(s.first),
+                            ),
                           ),
                         ],
-                        selected: {settings.displayUnit},
-                        onSelectionChanged: (s) =>
-                            notifier.setDisplayUnit(s.first),
                       ),
                     ),
                     const Divider(height: 1),
@@ -196,10 +379,138 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             notifier.setDefaultSideSeamIn(s.first),
                       ),
                     ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: const Text('Default Hook/Eye Allowance'),
+                      trailing: SegmentedButton<double>(
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        segments: const [
+                          ButtonSegment(value: 0.5, label: Text('½"')),
+                          ButtonSegment(value: 0.75, label: Text('¾"')),
+                          ButtonSegment(value: 1.0, label: Text('1"')),
+                        ],
+                        selected: {settings.defaultHookSeamIn},
+                        onSelectionChanged: (s) =>
+                            notifier.setDefaultHookSeamIn(s.first),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TmSpace.md,
+                        vertical: TmSpace.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Default Fabric Roll Width',
+                            style: context.tmText.titleSmall,
+                          ),
+                          const SizedBox(height: TmSpace.xs),
+                          Wrap(
+                            spacing: TmSpace.xs,
+                            runSpacing: TmSpace.xs,
+                            children: [
+                              for (final w in const [
+                                FabricRollWidth.cloth36In,
+                                FabricRollWidth.cloth44In,
+                                FabricRollWidth.cloth60In,
+                              ])
+                                ChoiceChip(
+                                  label: Text(w.label),
+                                  selected: settings.defaultRollWidth == w,
+                                  onSelected: (_) =>
+                                      notifier.setDefaultRollWidth(w),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: TmSpace.lg),
+
+              // 3. Output & Cutting Workflow
+              Text(
+                'Output & Cutting Workflow',
+                style: context.tmText.titleMedium,
+              ),
+              const SizedBox(height: TmSpace.xs),
+              Card(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TmSpace.md,
+                        vertical: TmSpace.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Preferred Output Mode',
+                            style: context.tmText.titleSmall,
+                          ),
+                          const SizedBox(height: TmSpace.xs),
+                          Wrap(
+                            spacing: TmSpace.xs,
+                            runSpacing: TmSpace.xs,
+                            children: [
+                              for (final mode in PreferredCutMode.values)
+                                ChoiceChip(
+                                  label: Text(switch (mode) {
+                                    PreferredCutMode.guide => 'Marking Guide',
+                                    PreferredCutMode.pdfTiled => 'Tiled PDF',
+                                    PreferredCutMode.plotter => 'Plotter',
+                                    PreferredCutMode.projector => 'Projector',
+                                  }),
+                                  selected: settings.preferredCutMode == mode,
+                                  onSelected: (_) =>
+                                      notifier.setPreferredCutMode(mode),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text('Keep Screen Awake in Marking Guide'),
+                      subtitle: const Text(
+                        'Prevents phone sleep while chalking on cloth.',
+                      ),
+                      value: settings.keepScreenAwakeInMarking,
+                      onChanged: notifier.setKeepScreenAwakeInMarking,
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text('Include Calibration Ruler on PDFs'),
+                      subtitle: const Text(
+                        'Adds 2"×2" & 5×5 cm scale-check squares on Page 1.',
+                      ),
+                      value: settings.includeRulerOnPdf,
+                      onChanged: notifier.setIncludeRulerOnPdf,
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: const Text('Show Shop Branding on Exports'),
+                      subtitle: const Text(
+                        'Prints Shop Name, Phone & Footer on Order Cards.',
+                      ),
+                      value: settings.showShopBrandingOnExports,
+                      onChanged: notifier.setShowShopBrandingOnExports,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TmSpace.lg),
+
+              // 4. Appearance & Studio Themes
               Text(
                 l10n.settingsAppearanceSection,
                 style: context.tmText.titleMedium,
@@ -223,6 +534,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: TmSpace.lg),
+
+              // 5. Printer Calibration
               Text('Printer Calibration', style: context.tmText.titleMedium),
               const SizedBox(height: TmSpace.xs),
               Card(
@@ -254,6 +567,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: TmSpace.lg),
+
+              // 6. Data Backup & Restore
               Text('Data Backup & Restore', style: context.tmText.titleMedium),
               const SizedBox(height: TmSpace.xs),
               Card(
@@ -288,6 +603,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: TmSpace.lg),
+
+              // 7. Help & Fit Validation
               Text('Help & Fit Validation', style: context.tmText.titleMedium),
               const SizedBox(height: TmSpace.xs),
               Card(
@@ -302,17 +619,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: TmSpace.lg),
+
+              // 8. Reset Preferences
               TmButton(
-                label: l10n.settingsOnboardingReplay,
+                label: 'Reset Preferences to Defaults',
                 variant: TmButtonVariant.secondary,
-                icon: Icons.replay,
+                icon: Icons.restart_alt_rounded,
                 fullWidth: true,
-                onPressed: () async {
-                  await notifier.resetOnboarding();
-                  if (context.mounted) context.go('/onboarding');
-                },
+                onPressed: _confirmResetDefaults,
               ),
               const SizedBox(height: TmSpace.lg),
+
+              // 9. About
               Text(
                 l10n.settingsAboutSection,
                 style: context.tmText.titleMedium,
@@ -345,14 +663,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       title: const Text('Offline-First Privacy'),
                       subtitle: Text(
-                        'All customer records and measurements stay locally on this '
-                        'device in V1. Camera/storage are accessed only on your action.',
+                        'All customer records, settings, and shop profiles persist '
+                        'locally on this device across restarts and reboots.',
                         style: TextStyle(color: c.inkSecondary, fontSize: 12.5),
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: TmSpace.lg),
             ],
           ),
         ),

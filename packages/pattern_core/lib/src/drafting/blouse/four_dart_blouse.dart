@@ -16,7 +16,12 @@ import 'three_dart_blouse.dart';
 /// anchored **exactly on the slanted side seam segment** aimed squarely toward
 /// the bust apex (stopped `1.25"` short for smooth shaping).
 PatternDocument draftFourDartBlouse(BlouseDraftRequest request) {
-  final baseDoc = draftThreeDartBlouse(request);
+  final sideDartHalfIntake = inchToMm(0.32);
+  final sideDartIntake = sideDartHalfIntake * 2.0; // 0.64" compensated on side seam!
+  final baseDoc = draftThreeDartBlouse(
+    request,
+    extraSideDartIntakeMm: sideDartIntake,
+  );
   final pieces = <PatternPiece>[];
 
   for (final piece in baseDoc.pieces) {
@@ -42,7 +47,7 @@ PatternDocument draftFourDartBlouse(BlouseDraftRequest request) {
       }
     }
 
-    final halfIntake = inchToMm(0.32);
+    final halfIntake = sideDartHalfIntake;
     late final Vec2 dartBase;
     late final Vec2 legStart;
     late final Vec2 legEnd;

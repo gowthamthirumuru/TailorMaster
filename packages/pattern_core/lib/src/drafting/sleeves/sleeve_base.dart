@@ -9,6 +9,7 @@ import '../../math/units.dart';
 import '../../math/vec2.dart';
 import '../blouse/blouse_helpers.dart';
 import '../blouse/blouse_inputs.dart';
+import 'fancy_sleeves.dart';
 
 /// Builds a parametric set-in sleeve (`cap`, `short`, `basic`, `elbow`,
 /// `threeQuarter`, `full`) with binary-search bicep width so the sleeve cap
@@ -28,19 +29,18 @@ PatternPiece buildBaseSleevePiece({
   final finishedLen = request.sleeveStyle.defaultLengthIn == null
       ? m.sleeveLengthMm
       : inchToMm(request.sleeveStyle.defaultLengthIn!);
-  // Model sleeve shaping (slash-and-spread / flare multipliers).
-  final puffLiftMm = request.sleeveStyle == BasicSleeveStyle.puff
-      ? inchToMm(1.6)
-      : 0.0;
+  final spec = sleeveSpecFor(request.sleeveStyle);
+  final puffLiftMm = inchToMm(spec.capLiftIn);
   final totalH = finishedLen + hemMargin + topMargin + puffLiftMm;
 
   // Cap height (arm stitch height) scales cleanly by size unless overridden.
   final defaultCapIn = switch (request.sleeveStyle) {
-    BasicSleeveStyle.cap => 2.25,
+    BasicSleeveStyle.cap || BasicSleeveStyle.boxPleatCap => 2.25,
     BasicSleeveStyle.short => 2.75,
-    BasicSleeveStyle.angel => 2.85,
+    BasicSleeveStyle.angel || BasicSleeveStyle.flutterButterfly => 2.85,
     BasicSleeveStyle.puff => 4.25,
-    _ => (mmToInch(metrics.effectiveUpperChestMm) / 11.5).clamp(2.75, 4.0),
+    _ => (mmToInch(metrics.effectiveUpperChestMm) / 11.5).clamp(2.75, 4.0) +
+        spec.capLiftIn * 0.55,
   };
   final capHeight = (c.armStitchHeightMm ?? inchToMm(defaultCapIn))
       .clamp(
@@ -58,14 +58,7 @@ PatternPiece buildBaseSleevePiece({
   final maxBicepHalf = math.max(minBicepHalf + inchToMm(5.0), inchToMm(12.0));
 
   final baseHemHalf = m.sleeveRoundMm / 2.0;
-  final hemFlareFactor = switch (request.sleeveStyle) {
-    BasicSleeveStyle.bell => 1.55,
-    BasicSleeveStyle.angel => 1.48,
-    BasicSleeveStyle.bishop => 1.38,
-    BasicSleeveStyle.puff => 1.18,
-    _ => 1.0,
-  };
-  final hemHalfStitch = baseHemHalf * hemFlareFactor;
+  final hemHalfStitch = baseHemHalf * spec.hemFlareFactor;
 
   final baseBicepHalf = solveMonotonicBisection(
     min: minBicepHalf,
@@ -82,10 +75,8 @@ PatternPiece buildBaseSleevePiece({
       return cBack.arcLength();
     },
   );
-  // Puff sleeve spreads crown & bicep horizontally for gather volume.
-  final solvedBicepHalf = request.sleeveStyle == BasicSleeveStyle.puff
-      ? baseBicepHalf + inchToMm(1.4)
-      : baseBicepHalf;
+  // Slash-and-spread horizontal crown expansion for puff/pleated/lantern models.
+  final solvedBicepHalf = baseBicepHalf + inchToMm(spec.crownSpreadIn);
 
   // Ensure hem width stays inside cut bounding box origin (centerX >= hem + sideSeam).
   final centerX = math.max(solvedBicepHalf, hemHalfStitch) + sideSeam;

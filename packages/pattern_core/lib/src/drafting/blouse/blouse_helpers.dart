@@ -66,8 +66,15 @@ double computeShoulderReductionMm({
   required double backNeckDepthMm,
   required BasicNeckStyle backNeckStyle,
 }) {
-  if (backNeckStyle == BasicNeckStyle.close) return 0.0;
-  if (backNeckStyle == BasicNeckStyle.boat) return inchToMm(0.25);
+  if (backNeckStyle == BasicNeckStyle.close ||
+      backNeckStyle == BasicNeckStyle.jewelCrew ||
+      backNeckStyle == BasicNeckStyle.chokerHighBand) {
+    return 0.0;
+  }
+  if (backNeckStyle == BasicNeckStyle.boat ||
+      backNeckStyle == BasicNeckStyle.offShoulderStraight) {
+    return inchToMm(0.25);
+  }
 
   final depthIn = mmToInch(backNeckDepthMm);
   double reductionIn;
@@ -147,12 +154,14 @@ BlouseDerivedMetrics computeDerivedBlouseMetrics(BlouseDraftRequest req) {
   // Neck depths override cleanly for Boat / Close neck silhouettes.
   final maxNeckDepth = math.max(inchToMm(1.5), m.lengthMm - inchToMm(1.5));
   final backNeckDepth = switch (req.backNeckStyle) {
-    BasicNeckStyle.close => safeClamp(
+    BasicNeckStyle.close ||
+    BasicNeckStyle.jewelCrew ||
+    BasicNeckStyle.chokerHighBand => safeClamp(
       m.backNeckDepthMm,
       inchToMm(1.0),
       inchToMm(2.5),
     ),
-    BasicNeckStyle.boat => safeClamp(
+    BasicNeckStyle.boat || BasicNeckStyle.offShoulderStraight => safeClamp(
       m.backNeckDepthMm,
       inchToMm(1.0),
       inchToMm(4.0),
@@ -160,12 +169,14 @@ BlouseDerivedMetrics computeDerivedBlouseMetrics(BlouseDraftRequest req) {
     _ => safeClamp(m.backNeckDepthMm, inchToMm(1.0), maxNeckDepth),
   };
   final frontNeckDepth = switch (req.frontNeckStyle) {
-    BasicNeckStyle.close => safeClamp(
+    BasicNeckStyle.close ||
+    BasicNeckStyle.jewelCrew ||
+    BasicNeckStyle.chokerHighBand => safeClamp(
       m.frontNeckDepthMm,
       inchToMm(1.0),
       inchToMm(3.0),
     ),
-    BasicNeckStyle.boat => safeClamp(
+    BasicNeckStyle.boat || BasicNeckStyle.offShoulderStraight => safeClamp(
       m.frontNeckDepthMm,
       inchToMm(1.0),
       inchToMm(4.0),

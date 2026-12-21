@@ -30,6 +30,12 @@ class _TiledPdfScreenState extends ConsumerState<TiledPdfScreen> {
   bool _includeCover = true;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _includeCover = ref.read(appSettingsProvider).includeRulerOnPdf;
+  }
+
   Future<void> _logExportSafely(String action, PdfTilePlan plan) async {
     try {
       await ref

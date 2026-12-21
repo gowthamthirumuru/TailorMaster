@@ -54,14 +54,24 @@ class TechnicalSketchPainter extends CustomPainter {
     final hemY = h * 0.80;
     final bodyHalfW = unit * 0.25;
     final neckHalfW = switch (neckStyle) {
-      BasicNeckStyle.boat => bodyHalfW * 0.72,
-      BasicNeckStyle.close => bodyHalfW * 0.34,
+      BasicNeckStyle.boat ||
+      BasicNeckStyle.offShoulderStraight => bodyHalfW * 0.72,
+      BasicNeckStyle.close ||
+      BasicNeckStyle.jewelCrew ||
+      BasicNeckStyle.chokerHighBand => bodyHalfW * 0.34,
+      BasicNeckStyle.wideU || BasicNeckStyle.wideSquare => bodyHalfW * 0.64,
+      BasicNeckStyle.halterTaper => bodyHalfW * 0.28,
       _ => bodyHalfW * 0.52,
     };
     final neckDepth = switch (neckStyle) {
-      BasicNeckStyle.close => (hemY - topY) * 0.14,
-      BasicNeckStyle.boat => (hemY - topY) * 0.20,
-      BasicNeckStyle.uDeep =>
+      BasicNeckStyle.close ||
+      BasicNeckStyle.jewelCrew ||
+      BasicNeckStyle.chokerHighBand => (hemY - topY) * 0.14,
+      BasicNeckStyle.boat ||
+      BasicNeckStyle.offShoulderStraight => (hemY - topY) * 0.20,
+      BasicNeckStyle.plungeV ||
+      BasicNeckStyle.deepSweetheart => (hemY - topY) * 0.66,
+      BasicNeckStyle.uDeep || BasicNeckStyle.wideU =>
         side == SketchViewSide.back
             ? (hemY - topY) * 0.68
             : (hemY - topY) * 0.50,
@@ -74,17 +84,49 @@ class TechnicalSketchPainter extends CustomPainter {
     final shoulderOutX = bodyHalfW * 1.04;
     final armholeY = topY + (hemY - topY) * 0.42;
 
-    // Keep bell/angel flare silhouettes comfortably inside narrow canvases.
+    // Keep flare silhouettes comfortably inside narrow canvases.
     final sleeveMax = unit * 0.22;
     final (slvOutDx, slvDropDy, slvCuffDx) = switch (sleeveStyle) {
-      BasicSleeveStyle.cap => (unit * 0.10, unit * 0.09, unit * 0.03),
-      BasicSleeveStyle.short => (unit * 0.14, unit * 0.15, unit * 0.04),
-      BasicSleeveStyle.basic => (unit * 0.17, unit * 0.22, unit * 0.05),
-      BasicSleeveStyle.elbow => (unit * 0.19, unit * 0.32, unit * 0.06),
-      BasicSleeveStyle.threeQuarter => (unit * 0.20, unit * 0.44, unit * 0.07),
-      BasicSleeveStyle.full => (unit * 0.20, unit * 0.54, unit * 0.075),
-      BasicSleeveStyle.puff => (unit * 0.21, unit * 0.20, unit * 0.07),
-      BasicSleeveStyle.bell => (sleeveMax, unit * 0.32, -unit * 0.02),
+      BasicSleeveStyle.sleeveless ||
+      BasicSleeveStyle.spaghettiStrap => (0.0, 0.0, 0.0),
+      BasicSleeveStyle.cap ||
+      BasicSleeveStyle.boxPleatCap => (unit * 0.10, unit * 0.09, unit * 0.03),
+      BasicSleeveStyle.short ||
+      BasicSleeveStyle.petal ||
+      BasicSleeveStyle.flutterButterfly => (unit * 0.14, unit * 0.15, unit * 0.04),
+      BasicSleeveStyle.basic ||
+      BasicSleeveStyle.singleRuffleFrill => (unit * 0.17, unit * 0.22, unit * 0.05),
+      BasicSleeveStyle.elbow ||
+      BasicSleeveStyle.tulip ||
+      BasicSleeveStyle.coldShoulder ||
+      BasicSleeveStyle.keyholeSleeve ||
+      BasicSleeveStyle.maggamFramedElbow ||
+      BasicSleeveStyle.bowTieCuff ||
+      BasicSleeveStyle.smockedElastic ||
+      BasicSleeveStyle.doubleMultiTierRuffle => (unit * 0.19, unit * 0.32, unit * 0.06),
+      BasicSleeveStyle.threeQuarter ||
+      BasicSleeveStyle.lantern ||
+      BasicSleeveStyle.doublePuff ||
+      BasicSleeveStyle.dolmanBatwing ||
+      BasicSleeveStyle.kimonoRaglan => (unit * 0.20, unit * 0.44, unit * 0.07),
+      BasicSleeveStyle.full ||
+      BasicSleeveStyle.victorian ||
+      BasicSleeveStyle.legOfMutton ||
+      BasicSleeveStyle.juliet ||
+      BasicSleeveStyle.plieguesAccordion ||
+      BasicSleeveStyle.shirtCuffed ||
+      BasicSleeveStyle.gauntletForearm ||
+      BasicSleeveStyle.slitOpenForearm ||
+      BasicSleeveStyle.oneShoulderDrape => (unit * 0.20, unit * 0.54, unit * 0.075),
+      BasicSleeveStyle.puff ||
+      BasicSleeveStyle.elbowPuff ||
+      BasicSleeveStyle.megaPuff ||
+      BasicSleeveStyle.balloonBulb => (unit * 0.21, unit * 0.24, unit * 0.07),
+      BasicSleeveStyle.bell ||
+      BasicSleeveStyle.elbowBell ||
+      BasicSleeveStyle.doubleTieredBell ||
+      BasicSleeveStyle.umbrellaCircular ||
+      BasicSleeveStyle.capeMiniCloak => (sleeveMax, unit * 0.34, -unit * 0.02),
       BasicSleeveStyle.bishop => (unit * 0.21, unit * 0.48, unit * 0.09),
       BasicSleeveStyle.angel => (sleeveMax, unit * 0.18, -unit * 0.015),
     };
@@ -308,7 +350,9 @@ class TechnicalSketchPainter extends CustomPainter {
     BasicNeckStyle style,
   ) {
     switch (style) {
-      case BasicNeckStyle.vNeck:
+      case BasicNeckStyle.vNeck ||
+          BasicNeckStyle.plungeV ||
+          BasicNeckStyle.halterTaper:
         path.lineTo(cx, neckBotY);
         path.lineTo(cx + neckHalfW, topY);
       case BasicNeckStyle.curvedV:
@@ -428,12 +472,65 @@ class TechnicalSketchPainter extends CustomPainter {
         );
       case BasicNeckStyle.round ||
           BasicNeckStyle.uDeep ||
+          BasicNeckStyle.wideU ||
+          BasicNeckStyle.scoop ||
+          BasicNeckStyle.jewelCrew ||
+          BasicNeckStyle.chokerHighBand ||
           BasicNeckStyle.boat ||
-          BasicNeckStyle.close:
+          BasicNeckStyle.close ||
+          BasicNeckStyle.offShoulderStraight:
         path.cubicTo(
           cx - neckHalfW,
           neckBotY,
           cx + neckHalfW,
+          neckBotY,
+          cx + neckHalfW,
+          topY,
+        );
+      case BasicNeckStyle.wideSquare || BasicNeckStyle.trapezoid:
+        final botScale = style == BasicNeckStyle.trapezoid ? 0.62 : 1.08;
+        path.lineTo(cx - neckHalfW * botScale, neckBotY);
+        path.lineTo(cx + neckHalfW * botScale, neckBotY);
+        path.lineTo(cx + neckHalfW, topY);
+      case BasicNeckStyle.hexagonDiamond ||
+          BasicNeckStyle.potDiamondDrop ||
+          BasicNeckStyle.kiteArch:
+        final midY = topY + (neckBotY - topY) * 0.52;
+        path.lineTo(cx - neckHalfW * 1.18, midY);
+        path.lineTo(cx, neckBotY);
+        path.lineTo(cx + neckHalfW * 1.18, midY);
+        path.lineTo(cx + neckHalfW, topY);
+      case BasicNeckStyle.potClassic ||
+          BasicNeckStyle.potTearPoint ||
+          BasicNeckStyle.potPointedBase ||
+          BasicNeckStyle.potBellTriangle ||
+          BasicNeckStyle.potDomeSquare ||
+          BasicNeckStyle.potScallopedBase ||
+          BasicNeckStyle.doublePaan ||
+          BasicNeckStyle.lotusPetal ||
+          BasicNeckStyle.templeGopuram:
+        final depth = neckBotY - topY;
+        path.cubicTo(
+          cx - neckHalfW * 1.28,
+          topY + depth * 0.42,
+          cx - neckHalfW * 1.18,
+          neckBotY,
+          cx,
+          neckBotY,
+        );
+        path.cubicTo(
+          cx + neckHalfW * 1.18,
+          neckBotY,
+          cx + neckHalfW * 1.28,
+          topY + depth * 0.42,
+          cx + neckHalfW,
+          topY,
+        );
+      default:
+        path.cubicTo(
+          cx - neckHalfW * 0.92,
+          neckBotY,
+          cx + neckHalfW * 0.92,
           neckBotY,
           cx + neckHalfW,
           topY,

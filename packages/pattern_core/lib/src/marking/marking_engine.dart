@@ -17,6 +17,7 @@ class MarkingEngine {
   MarkingGuidePlan generate(
     PatternDocument document, {
     DisplayUnit unit = DisplayUnit.inches,
+    bool useFractions = false,
     MarkingPrecision precision = MarkingPrecision.standard,
   }) {
     final piecePlans = <PieceMarkingPlan>[
@@ -25,6 +26,7 @@ class MarkingEngine {
           document: document,
           piece: piece,
           unit: unit,
+          useFractions: useFractions,
           precision: precision,
         ),
     ];

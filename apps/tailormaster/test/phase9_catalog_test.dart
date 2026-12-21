@@ -35,12 +35,16 @@ void main() {
 
       expect(find.text('4-Dart Fitted'), findsOneWidget);
       expect(find.text('Princess Cut'), findsOneWidget);
-      expect(find.text('Katori Cup'), findsOneWidget);
+      expect(find.text('Katori'), findsWidgets);
       expect(find.text('Phase 9'), findsNothing);
 
-      await tester.ensureVisible(find.text('Katori Cup'));
+      final katoriCard = find.descendant(
+        of: find.byType(GridView),
+        matching: find.text('Katori'),
+      );
+      await tester.ensureVisible(katoriCard);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Katori Cup'));
+      await tester.tap(katoriCard);
       await tester.pumpAndSettle();
 
       expect(container.read(studioSessionProvider).family, BlouseFamily.katori);

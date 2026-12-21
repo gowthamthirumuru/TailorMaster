@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/responsive/breakpoints.dart';
+import '../../core/state/auth_session_provider.dart';
+import '../../core/state/shop_profile_provider.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/repositories/database_providers.dart';
@@ -18,6 +20,8 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final c = context.tmColors;
     final hPad = context.horizontalPadding;
+    final auth = ref.watch(authSessionProvider);
+    final shop = ref.watch(shopProfileProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -51,7 +55,38 @@ class HomeScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.homeGreeting, style: context.tmText.titleLarge),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          shop.hasBranding && auth.isAuthenticated
+                              ? shop.shopName
+                              : l10n.homeGreeting,
+                          style: context.tmText.titleLarge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (auth.isGuest)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.selectedTint,
+                            borderRadius: TmRadius.pillAll,
+                          ),
+                          child: Text(
+                            'Guest',
+                            style: context.tmText.labelSmall?.copyWith(
+                              color: c.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: TmSpace.sm),
                   _HeroBlouseCard(
                     title: l10n.homeHeroTitle,

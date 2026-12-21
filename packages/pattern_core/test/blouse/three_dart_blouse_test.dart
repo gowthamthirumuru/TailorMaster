@@ -49,8 +49,9 @@ void main() {
       expect(mmToInch(hemDim.valueMm), closeTo(16.5, 0.05));
 
       final pattiBox = doc.pieceById('cross_patti')!.boundingBox();
-      // Rotated 90° beside Back -> height = pattiLen (~11.0"), width = hookSideH (~4.0")
-      expect(mmToInch(pattiBox.height), closeTo(11.0, 0.05));
+      // Rotated 90° beside Back -> height = exact solved pattiLen (~11.08" matching
+      // curved Front lower stitch arc within <= 0.2 mm), width = hookSideH (~4.0").
+      expect(mmToInch(pattiBox.height), closeTo(11.08, 0.05));
       expect(mmToInch(pattiBox.width), closeTo(4.0, 0.05));
 
       // Front center contour MUST be strictly closed (fixes Gen 1 bug!).

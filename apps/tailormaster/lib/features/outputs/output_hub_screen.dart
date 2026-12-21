@@ -8,6 +8,7 @@ import '../../core/state/app_settings_provider.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
 import '../studio/state/studio_session_provider.dart';
+import 'order_card/order_summary_sheet.dart';
 import 'output_draft_gate.dart';
 
 /// Hub presenting all 5 cutting/marking outputs in sequential rollout order.
@@ -20,6 +21,7 @@ class OutputHubScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
+    final fmt = settings.displayFormat;
     final unit = settings.displayUnit;
     final preferred = settings.preferredCutMode;
     final c = context.tmColors;
@@ -37,11 +39,22 @@ class OutputHubScreen extends ConsumerWidget {
         final armholeMm = doc.computedMetricsMm['totalArmholeArc'] ?? 0;
         final capMm = doc.computedMetricsMm['sleeveCapArc'] ?? 0;
         final easeMm = doc.computedMetricsMm['sleeveCapEase'] ?? 0;
+        final fitEaseMm = doc.computedMetricsMm['sleeveCapFitEase'] ?? easeMm;
+        final gatherMm = doc.computedMetricsMm['sleeveGatherAllowance'] ?? 0;
 
         return Scaffold(
           appBar: AppBar(
             title: const Text('Output & Cutting Hub'),
             actions: [
+              IconButton(
+                tooltip: 'Customer Order Card',
+                onPressed: () => showOrderSummarySheet(
+                  context,
+                  doc: doc,
+                  draftId: draftId,
+                ),
+                icon: const Icon(Icons.badge_outlined),
+              ),
               if (session.isDirty)
                 IconButton(
                   tooltip: 'Save Draft',
@@ -96,10 +109,14 @@ class OutputHubScreen extends ConsumerWidget {
                                 : (doc.hasWarnings
                                       ? TmFitStatus.warning
                                       : TmFitStatus.optimal),
-                            label:
-                                'Armhole ${formatMeasurement(armholeMm, unit, fractionDigits: 1)} ↔ '
-                                'Cap ${formatMeasurement(capMm, unit, fractionDigits: 1)} '
-                                '(+${formatMeasurement(easeMm, unit, fractionDigits: 2)})',
+                            label: gatherMm > 1.0
+                                ? 'Armhole ${formatWithDisplayFormat(armholeMm, fmt, fractionDigits: 1)} ↔ '
+                                      'Cap ${formatWithDisplayFormat(capMm, fmt, fractionDigits: 1)} '
+                                      '(+${formatWithDisplayFormat(fitEaseMm, fmt, fractionDigits: 2)} ease · '
+                                      '+${formatWithDisplayFormat(gatherMm, fmt, fractionDigits: 1)} gather)'
+                                : 'Armhole ${formatWithDisplayFormat(armholeMm, fmt, fractionDigits: 1)} ↔ '
+                                      'Cap ${formatWithDisplayFormat(capMm, fmt, fractionDigits: 1)} '
+                                      '(+${formatWithDisplayFormat(easeMm, fmt, fractionDigits: 2)})',
                           ),
                         ],
                       ),
@@ -176,6 +193,17 @@ class OutputHubScreen extends ConsumerWidget {
                               : 'READY',
                           isLive: true,
                           onTap: () => context.push('/outputs/$draftId/vector'),
+                        ),
+                        _OutputOptionCard(
+                          number: '06',
+                          title: 'Cloth Lay-Plan & Pre-Cut Safety',
+                          subtitle:
+                              'Visual 36"/44"/60" cloth layout, lining yardage & tailor safety checks.',
+                          icon: Icons.grid_view_rounded,
+                          badgeLabel: 'NEW · SAFETY',
+                          isLive: true,
+                          onTap: () =>
+                              context.push('/outputs/$draftId/lay-plan'),
                         ),
                       ];
                       if (constraints.maxWidth >= 720) {

@@ -11,6 +11,7 @@ import '../../validation/diagnostics.dart';
 import '../../validation/geometry_validator.dart';
 import '../../validation/measurement_validator.dart';
 import '../necks/neck_shapes.dart';
+import '../sleeves/fancy_sleeves.dart';
 import '../sleeves/sleeve_base.dart';
 import 'blouse_helpers.dart';
 import 'blouse_inputs.dart';
@@ -20,7 +21,10 @@ import 'blouse_parts.dart';
 /// (`FO`/`BO` × `WP`/`WOP`), matching the `Size 40` reference layout while
 /// fixing all Gen 1 defects (closed contours, ASTM layers, notches, grainlines,
 /// cup-delta compensation, and seam-length checks).
-PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
+PatternDocument draftThreeDartBlouse(
+  BlouseDraftRequest request, {
+  double extraSideDartIntakeMm = 0.0,
+}) {
   final m = request.measurements;
   final c = request.customization;
   final p = request.fitPreset;
@@ -85,23 +89,8 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
   );
   final backBox = backPiece.boundingBox();
 
-  // 2) CROSS PATTI (optional, rotated 90° neatly beside Back)
-  PatternPiece? pattiPiece;
-  double? pattiTopEdgeArc;
-  double? frontLowerEdgeArc;
-  if (request.hasPatti) {
-    final pattiResult = buildSharedCrossPattiPiece(
-      request: request,
-      metrics: metrics,
-      sideSeam: frontSideSeam,
-      placket: frontPlacket,
-      origin: Vec2(backBox.maxX + gapMm, inchToMm(1.5)),
-    );
-    pattiPiece = pattiResult.piece;
-    pattiTopEdgeArc = pattiResult.netCurveLenMm;
-  }
-
-  // 3) FRONT PART (placed cleanly above Back)
+  // 2) FRONT PART (placed cleanly above Back — drafted first so exact net
+  // lower stitch arc drives exact Cross Patti top-curve length parity!)
   final frontOriginY = backBox.maxY + gapMm;
   final frontResult = _buildFrontPiece(
     request: request,
@@ -114,10 +103,27 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
     slope: slope,
     isFrontOpen: isFrontOpen,
     origin: Vec2(0, frontOriginY),
+    extraSideDartIntakeMm: extraSideDartIntakeMm,
   );
   final frontPiece = frontResult.piece;
-  frontLowerEdgeArc = frontResult.netLowerWaistLenMm;
+  final frontLowerEdgeArc = frontResult.netLowerWaistLenMm;
   final frontBox = frontPiece.boundingBox();
+
+  // 3) CROSS PATTI (optional, rotated 90° beside Back, exact stitch parity!)
+  PatternPiece? pattiPiece;
+  double? pattiTopEdgeArc;
+  if (request.hasPatti) {
+    final pattiResult = buildSharedCrossPattiPiece(
+      request: request,
+      metrics: metrics,
+      sideSeam: frontSideSeam,
+      placket: frontPlacket,
+      origin: Vec2(backBox.maxX + gapMm, inchToMm(1.5)),
+      targetTopStitchArcMm: frontLowerEdgeArc,
+    );
+    pattiPiece = pattiResult.piece;
+    pattiTopEdgeArc = pattiResult.netStitchCurveLenMm;
+  }
 
   // 4) SLEEVE (placed cleanly above Front)
   final sleevePiece = buildBaseSleevePiece(
@@ -165,17 +171,25 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
             lengthAMm: metrics.totalArmholeArcMm,
             lengthBMm: sleeveCapArcMm,
             minEaseMm: inchToMm(0.0),
-            maxEaseMm: request.sleeveStyle == BasicSleeveStyle.puff
-                ? inchToMm(5.5)
-                : inchToMm(1.75),
+            maxEaseMm: sleeveMaxEaseMm(request.sleeveStyle),
           )
           case final warn?)
         warn,
+      if (pattiTopEdgeArc != null && frontLowerEdgeArc > 0)
+        if (checkSeamMatch(
+              pairName: 'Cross Patti Top vs Front Bottom',
+              lengthAMm: pattiTopEdgeArc,
+              lengthBMm: frontLowerEdgeArc,
+              minEaseMm: -inchToMm(0.15),
+              maxEaseMm: inchToMm(0.15),
+            )
+            case final warn?)
+          warn,
       if (backStitchSide > 0 && frontStitchSide > 0)
         if (checkSeamMatch(
               pairName: 'Back vs Front Side Seam',
               lengthAMm: backStitchSide,
-              lengthBMm: frontStitchSide + pattiNetSideH,
+              lengthBMm: frontStitchSide - extraSideDartIntakeMm + pattiNetSideH,
               minEaseMm: -inchToMm(0.35),
               maxEaseMm: inchToMm(0.35),
             )
@@ -197,9 +211,23 @@ PatternDocument draftThreeDartBlouse(BlouseDraftRequest request) {
       'totalArmholeArc': metrics.totalArmholeArcMm,
       'sleeveCapArc': sleeveCapArcMm,
       'sleeveCapEase': sleeveCapArcMm - metrics.totalArmholeArcMm,
+      'sleeveCapFitEase': isGatheredSleeveCrown(request.sleeveStyle)
+          ? request.fitPreset.sleeveCapEaseMm
+          : sleeveCapArcMm - metrics.totalArmholeArcMm,
+      'sleeveGatherAllowance': isGatheredSleeveCrown(request.sleeveStyle)
+          ? math.max(
+              0.0,
+              (sleeveCapArcMm - metrics.totalArmholeArcMm) -
+                  request.fitPreset.sleeveCapEaseMm,
+            )
+          : 0.0,
       'apexOffsetX': metrics.apexOffsetXMm,
       if (pattiTopEdgeArc != null) 'pattiTopCurveLen': pattiTopEdgeArc,
       'frontLowerCurveLen': frontLowerEdgeArc,
+      'backStitchSide': backStitchSide,
+      'frontStitchSide': frontStitchSide,
+      'pattiNetSideH': pattiNetSideH,
+      'extraSideDartIntake': extraSideDartIntakeMm,
     },
     metadata: {
       'family': BlouseFamily.threeDart.name,
@@ -228,6 +256,7 @@ _buildFrontPiece({
   required double slope,
   required bool isFrontOpen,
   required Vec2 origin,
+  double extraSideDartIntakeMm = 0.0,
 }) {
   final m = request.measurements;
   final c = request.customization;
@@ -241,17 +270,20 @@ _buildFrontPiece({
   final pattiAvgNet = request.hasPatti
       ? computePattiNetSideHeightMm(customization: c)
       : 0.0;
-  final totalH = request.hasPatti
-      ? math.max(
-          m.lengthMm -
-              pattiAvgNet +
-              topMargin +
-              botMargin +
-              inchToMm(0.75) +
-              metrics.extraFrontLengthMm,
-          m.frontDartPointMm + mainDartH + inchToMm(1.5),
-        )
-      : (m.lengthMm + topMargin + botMargin + metrics.extraFrontLengthMm);
+  // Add exact 4th side-dart intake to totalH & target side height so sewing
+  // the side dart closed brings Front+Patti side seam EXACTLY flush to Back!
+  final totalH = (request.hasPatti
+          ? math.max(
+              m.lengthMm -
+                  pattiAvgNet +
+                  topMargin +
+                  botMargin +
+                  inchToMm(0.75) +
+                  metrics.extraFrontLengthMm,
+              m.frontDartPointMm + mainDartH + inchToMm(1.5),
+            )
+          : (m.lengthMm + topMargin + botMargin + metrics.extraFrontLengthMm)) +
+      extraSideDartIntakeMm;
 
   final topStitchY = totalH - topMargin;
   final underarmY = math.max(inchToMm(4.5), totalH - metrics.armholeHeightMm);
@@ -263,9 +295,10 @@ _buildFrontPiece({
     inchToMm(2.0),
     m.lengthMm + topMargin - metrics.armholeHeightMm,
   );
-  final targetFrontSideVertical = request.hasPatti
-      ? math.max(inchToMm(2.0), backSideVertical - pattiAvgNet)
-      : backSideVertical;
+  final targetFrontSideVertical = (request.hasPatti
+          ? math.max(inchToMm(2.0), backSideVertical - pattiAvgNet)
+          : backSideVertical) +
+      extraSideDartIntakeMm;
   final hookSideRise =
       c.frontHookSideHeightMm ?? (request.hasPatti ? inchToMm(2.0) : 0.0);
   // Solve sideWaistRise so Front stitch side seam + Patti net side == Back side seam.
@@ -373,6 +406,26 @@ _buildFrontPiece({
     scoopMm: inchToMm(request.fitPreset.frontArmholeScoopIn),
   );
 
+  // Parallel lower STITCH curves tracking cut curve cleanly (+botMargin)
+  final lowerLeftStitchCurve = CubicBezier(
+    Vec2(placket, hookSideRise + botMargin),
+    Vec2(
+      placket + (apexX - placket) * 0.35,
+      botMargin + hookSideRise * 0.25,
+    ),
+    Vec2(placket + (apexX - placket) * 0.65, botMargin),
+    Vec2(apexX, botMargin),
+  );
+  final lowerRightStitchCurve = CubicBezier(
+    Vec2(apexX, botMargin),
+    Vec2(apexX + (waistStitchX - apexX) * 0.45, botMargin),
+    Vec2(
+      waistStitchX - (waistStitchX - apexX) * 0.25,
+      botMargin + sideWaistRise * 0.5,
+    ),
+    Vec2(waistStitchX, sideWaistRise + botMargin),
+  );
+
   final stitchContour = ContourPath(
     id: 'front_stitch',
     isClosed: true,
@@ -399,24 +452,39 @@ _buildFrontPiece({
         Vec2(chestStitchX, underarmY),
         Vec2(waistStitchX, sideWaistRise + botMargin),
       ),
-      LineSegment(
-        Vec2(waistStitchX, sideWaistRise + botMargin),
-        Vec2(apexX, botMargin),
-      ),
-      LineSegment(
-        Vec2(apexX, botMargin),
-        Vec2(placket, hookSideRise + botMargin),
-      ),
+      CubicSegment(lowerRightStitchCurve.reversed()),
+      CubicSegment(lowerLeftStitchCurve.reversed()),
     ],
   );
+
+  // Sample exact dart-leg Y coordinates directly on lowerLeftCurve/lowerRightCurve
+  // so mainDart sits flush on the curved cut hem with zero overshoot!
+  double evalCurveYAtX(CubicBezier curve, double targetX) {
+    var lo = 0.0;
+    var hi = 1.0;
+    for (var i = 0; i < 18; i++) {
+      final mid = (lo + hi) * 0.5;
+      if (curve.pointAt(mid).x < targetX) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return curve.pointAt((lo + hi) * 0.5).y;
+  }
+
+  final dartLegLeftX = math.max(placket, apexX - mainDartHalfW);
+  final dartLegRightX = math.min(waistCutX, apexX + mainDartHalfW);
+  final dartLegLeftY = evalCurveYAtX(lowerLeftCurve, dartLegLeftX);
+  final dartLegRightY = evalCurveYAtX(lowerRightCurve, dartLegRightX);
 
   // 3 Darts stopped 0.75"–1.0" short of bust apex (prevents pointy cone tip!).
   final apex = Vec2(apexX, apexY);
   final mainDart = DartAnnotation(
     id: 'front_main_dart',
     apex: apex,
-    legStart: Vec2(apexX - mainDartHalfW, 0),
-    legEnd: Vec2(apexX + mainDartHalfW, 0),
+    legStart: Vec2(dartLegLeftX, dartLegLeftY),
+    legEnd: Vec2(dartLegRightX, dartLegRightY),
     stitchStopPoint: Vec2(apexX, mainDartH),
     intakeMm: mainDartHalfW * 2.0,
     label: 'Main Dart',
@@ -504,11 +572,11 @@ _buildFrontPiece({
     labelPosition: Vec2(chestStitchX * 0.52, apexY + inchToMm(1.6)),
   );
 
-  // Net lower waist curve length after removing main dart intake.
+  // Exact NET lower STITCH curve length after removing main dart intake.
   final netLowerLen = math.max(
     0.0,
-    lowerLeftCurve.arcLength() +
-        lowerRightCurve.arcLength() -
+    lowerLeftStitchCurve.arcLength() +
+        lowerRightStitchCurve.arcLength() -
         mainDartHalfW * 2.0,
   );
 

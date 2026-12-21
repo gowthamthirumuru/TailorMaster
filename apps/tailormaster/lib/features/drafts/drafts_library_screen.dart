@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/responsive/breakpoints.dart';
+import '../../core/state/app_settings_provider.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repositories/database_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../outputs/order_card/order_summary_sheet.dart';
 import '../studio/state/studio_session_provider.dart';
 
 /// Saved drafts library with search, duplicate, rename, and undoable delete.
@@ -21,6 +23,18 @@ class DraftsLibraryScreen extends ConsumerStatefulWidget {
 
 class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
   String _query = '';
+  BlouseOrderStatus? _statusFilter;
+
+  BlouseOrderStatus _statusFor(String draftId) {
+    final saved = ref
+        .read(sharedPreferencesProvider)
+        ?.getString('tm_order_status_$draftId');
+    if (saved == null) return BlouseOrderStatus.measured;
+    return BlouseOrderStatus.values.firstWhere(
+      (s) => s.name == saved,
+      orElse: () => BlouseOrderStatus.measured,
+    );
+  }
 
   Future<void> _renameDraft(PatternDraft draft) async {
     final ctrl = TextEditingController(text: draft.title);
@@ -115,10 +129,44 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
                     isDense: true,
                   ),
                 ),
-                const SizedBox(height: TmSpace.md),
+                const SizedBox(height: TmSpace.xs),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          label: const Text('All'),
+                          selected: _statusFilter == null,
+                          onSelected: (_) =>
+                              setState(() => _statusFilter = null),
+                        ),
+                      ),
+                      for (final st in BlouseOrderStatus.values)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: Icon(st.icon, size: 13, color: st.color),
+                            label: Text(st.label),
+                            selected: _statusFilter == st,
+                            onSelected: (_) => setState(() => _statusFilter = st),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: TmSpace.sm),
                 Expanded(
                   child: draftsAsync.when(
-                    data: (drafts) {
+                    data: (rawDrafts) {
+                      final drafts = _statusFilter == null
+                          ? rawDrafts
+                          : rawDrafts
+                                .where((d) => _statusFor(d.id) == _statusFilter)
+                                .toList();
                       if (drafts.isEmpty) {
                         return Center(
                           child: ConstrainedBox(
@@ -190,6 +238,7 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
   }
 
   Widget _buildDraftCard(BuildContext context, PatternDraft d, TmColors c) {
+    final status = _statusFor(d.id);
     return Card(
       margin: EdgeInsets.zero,
       child: Center(
@@ -203,7 +252,33 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
             ),
             child: Icon(Icons.architecture_outlined, color: c.primary),
           ),
-          title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  d.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: status.color.withValues(alpha: 0.14),
+                  borderRadius: TmRadius.pillAll,
+                ),
+                child: Text(
+                  status.label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: status.color,
+                  ),
+                ),
+              ),
+            ],
+          ),
           subtitle: Text(
             '${d.templateId} · v${d.formulaVersion}',
             maxLines: 1,
@@ -212,10 +287,29 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
           ),
           trailing: PopupMenuButton<String>(
             onSelected: (action) async {
+              final repo = ref.read(tailorRepositoryProvider);
               if (action == 'rename') {
                 await _renameDraft(d);
               } else if (action == 'duplicate') {
-                await ref.read(tailorRepositoryProvider).duplicateDraft(d);
+                await repo.duplicateDraft(d);
+              } else if (action == 'grade_up') {
+                await repo.duplicateAndGradeDraft(d, 2);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Created copy graded +1 Size (+2" bust).'),
+                    ),
+                  );
+                }
+              } else if (action == 'grade_down') {
+                await repo.duplicateAndGradeDraft(d, -2);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Created copy graded -1 Size (-2" bust).'),
+                    ),
+                  );
+                }
               } else if (action == 'delete') {
                 await _deleteDraft(d);
               }
@@ -223,6 +317,14 @@ class _DraftsLibraryScreenState extends ConsumerState<DraftsLibraryScreen> {
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'rename', child: Text('Rename')),
               PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+              PopupMenuItem(
+                value: 'grade_up',
+                child: Text('Duplicate & Grade +1 Size (+2")'),
+              ),
+              PopupMenuItem(
+                value: 'grade_down',
+                child: Text('Duplicate & Grade -1 Size (-2")'),
+              ),
               PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],
           ),

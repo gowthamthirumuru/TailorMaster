@@ -204,8 +204,12 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
     }
   }
 
-  void _showMeasurementsSheet(PatternDocument doc, DisplayUnit unit) {
+  void _showMeasurementsSheet(
+    PatternDocument doc,
+    MeasurementDisplayFormat fmt,
+  ) {
     final metrics = doc.computedMetricsMm;
+    String f(double mm) => formatWithDisplayFormat(mm, fmt);
     showTmBottomSheet<void>(
       context: context,
       title: 'Pattern Measurements',
@@ -214,38 +218,37 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
           if (metrics['totalArmholeArc'] case final v?)
             (
               label: 'Armhole (Net Stitch)',
-              value: formatMeasurement(v, unit, fractionDigits: 2),
+              value: f(v),
             ),
           if (metrics['sleeveCapArc'] case final v?)
             (
               label: 'Sleeve Cap Arc',
-              value: formatMeasurement(v, unit, fractionDigits: 2),
+              value: f(v),
             ),
           if (metrics['sleeveCapEase'] case final v?)
             (
               label: 'Cap Ease (Cap − Armhole)',
-              value:
-                  '${v >= 0 ? "+" : ""}${formatMeasurement(v, unit, fractionDigits: 2)}',
+              value: '${v >= 0 ? "+" : ""}${f(v)}',
             ),
           if (metrics['effectiveUpperChest'] case final v?)
             (
               label: 'Upper Chest',
-              value: formatMeasurement(v, unit, fractionDigits: 2),
+              value: f(v),
             ),
           if (metrics['effectiveCenterChest'] case final v?)
             (
               label: 'Center Chest',
-              value: formatMeasurement(v, unit, fractionDigits: 2),
+              value: f(v),
             ),
           if (metrics['effectiveWaist'] case final v?)
             (
               label: 'Waist',
-              value: formatMeasurement(v, unit, fractionDigits: 2),
+              value: f(v),
             ),
           if (metrics['effectiveHalfShoulder'] case final v?)
             (
               label: 'Half Shoulder',
-              value: formatMeasurement(v, unit, fractionDigits: 2),
+              value: f(v),
             ),
           if (metrics['princessSeamDiff'] case final v?)
             (label: 'Princess Seam Diff', value: '${v.toStringAsFixed(2)} mm'),
@@ -313,7 +316,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
                 final edgeRows = _describeContourEdges(
                   piece.stitchContour ?? piece.cutContour,
                   piece.stitchContour != null ? 'Stitch' : 'Cut',
-                  unit,
+                  fmt,
                 );
                 return Card(
                   margin: const EdgeInsets.only(bottom: TmSpace.sm),
@@ -345,14 +348,13 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
                         const SizedBox(height: 6),
                         _MeasureLine(
                           label: 'Cut Size (W × H)',
-                          value:
-                              '${formatMeasurement(cutBox.width, unit, fractionDigits: 2)} × ${formatMeasurement(cutBox.height, unit, fractionDigits: 2)}',
+                          value: '${f(cutBox.width)} × ${f(cutBox.height)}',
                         ),
                         if (stitchBox != null)
                           _MeasureLine(
                             label: 'Stitch Size (W × H)',
                             value:
-                                '${formatMeasurement(stitchBox.width, unit, fractionDigits: 2)} × ${formatMeasurement(stitchBox.height, unit, fractionDigits: 2)}',
+                                '${f(stitchBox.width)} × ${f(stitchBox.height)}',
                           ),
                         const Divider(height: 14),
                         for (final edge in edgeRows)
@@ -360,20 +362,12 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
                         for (final dim in piece.dimensions)
                           _MeasureLine(
                             label: '${dim.label} (callout)',
-                            value: formatMeasurement(
-                              dim.valueMm,
-                              unit,
-                              fractionDigits: 2,
-                            ),
+                            value: f(dim.valueMm),
                           ),
                         for (final dart in piece.darts)
                           _MeasureLine(
                             label: '${dart.label} intake',
-                            value: formatMeasurement(
-                              dart.intakeMm,
-                              unit,
-                              fractionDigits: 2,
-                            ),
+                            value: f(dart.intakeMm),
                           ),
                       ],
                     ),
@@ -390,7 +384,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
   List<({String label, String value})> _describeContourEdges(
     ContourPath contour,
     String kind,
-    DisplayUnit unit,
+    MeasurementDisplayFormat fmt,
   ) {
     final rows = <({String label, String value})>[];
     final box = contour.boundingBox();
@@ -423,7 +417,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
 
       rows.add((
         label: '$kind · $sideName #${i + 1}',
-        value: formatMeasurement(lenMm, unit, fractionDigits: 2),
+        value: formatWithDisplayFormat(lenMm, fmt),
       ));
     }
     return rows;
@@ -483,7 +477,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
           actions: [
             IconButton(
               tooltip: 'View Measurements',
-              onPressed: () => _showMeasurementsSheet(doc, unit),
+              onPressed: () => _showMeasurementsSheet(doc, ref.read(appSettingsProvider).displayFormat),
               icon: const Icon(Icons.straighten_rounded),
             ),
             IconButton(
@@ -715,7 +709,7 @@ class _ProjectorScreenState extends ConsumerState<ProjectorScreen> {
                   ActionChip(
                     avatar: const Icon(Icons.straighten_rounded, size: 16),
                     label: const Text('Measurements'),
-                    onPressed: () => _showMeasurementsSheet(doc, unit),
+                    onPressed: () => _showMeasurementsSheet(doc, ref.read(appSettingsProvider).displayFormat),
                   ),
                   const SizedBox(width: 6),
                   FilterChip(

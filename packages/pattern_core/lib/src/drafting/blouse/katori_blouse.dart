@@ -11,6 +11,7 @@ import '../../validation/diagnostics.dart';
 import '../../validation/geometry_validator.dart';
 import '../../validation/measurement_validator.dart';
 import '../necks/neck_shapes.dart';
+import '../sleeves/fancy_sleeves.dart';
 import '../sleeves/sleeve_base.dart';
 import 'blouse_helpers.dart';
 import 'blouse_inputs.dart';
@@ -467,9 +468,7 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
             lengthAMm: metrics.totalArmholeArcMm,
             lengthBMm: sleeveCapArcMm,
             minEaseMm: inchToMm(0.0),
-            maxEaseMm: request.sleeveStyle == BasicSleeveStyle.puff
-                ? inchToMm(5.5)
-                : inchToMm(1.75),
+            maxEaseMm: sleeveMaxEaseMm(request.sleeveStyle),
           )
           case final warn?)
         warn,
@@ -485,6 +484,16 @@ PatternDocument draftKatoriBlouse(BlouseDraftRequest request) {
       'totalArmholeArc': metrics.totalArmholeArcMm,
       'sleeveCapArc': sleeveCapArcMm,
       'sleeveCapEase': sleeveCapArcMm - metrics.totalArmholeArcMm,
+      'sleeveCapFitEase': isGatheredSleeveCrown(request.sleeveStyle)
+          ? request.fitPreset.sleeveCapEaseMm
+          : sleeveCapArcMm - metrics.totalArmholeArcMm,
+      'sleeveGatherAllowance': isGatheredSleeveCrown(request.sleeveStyle)
+          ? math.max(
+              0.0,
+              (sleeveCapArcMm - metrics.totalArmholeArcMm) -
+                  request.fitPreset.sleeveCapEaseMm,
+            )
+          : 0.0,
       'katoriCupCradleSeam': cradleArcMm,
       'katoriSideCradleSeam': cradleArcMm,
       'katoriSeamDiff': 0.0,

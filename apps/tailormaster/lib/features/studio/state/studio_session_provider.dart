@@ -25,6 +25,9 @@ class StudioSessionState {
     this.sleeveStyle = BasicSleeveStyle.basic,
     this.frontNeckStyle = BasicNeckStyle.round,
     this.backNeckStyle = BasicNeckStyle.uDeep,
+    this.collarStyle = CollarStyle.none,
+    this.backDropStyle = BackDropStyle.none,
+    this.patchStyle = PatchStyle.none,
     this.customization = const BlouseCustomization(),
     this.fitPreset = FitPreset.standardBalanced,
     this.customerId,
@@ -49,6 +52,9 @@ class StudioSessionState {
   final BasicSleeveStyle sleeveStyle;
   final BasicNeckStyle frontNeckStyle;
   final BasicNeckStyle backNeckStyle;
+  final CollarStyle collarStyle;
+  final BackDropStyle backDropStyle;
+  final PatchStyle patchStyle;
   final BlouseMeasurements measurements;
   final BlouseCustomization customization;
   final FitPreset fitPreset;
@@ -77,6 +83,9 @@ class StudioSessionState {
     sleeveStyle: sleeveStyle,
     frontNeckStyle: frontNeckStyle,
     backNeckStyle: backNeckStyle,
+    collarStyle: collarStyle,
+    backDropStyle: backDropStyle,
+    patchStyle: patchStyle,
     customization: customization,
     fitPreset: fitPreset,
   );
@@ -92,6 +101,9 @@ class StudioSessionState {
     BasicSleeveStyle? sleeveStyle,
     BasicNeckStyle? frontNeckStyle,
     BasicNeckStyle? backNeckStyle,
+    CollarStyle? collarStyle,
+    BackDropStyle? backDropStyle,
+    PatchStyle? patchStyle,
     BlouseMeasurements? measurements,
     BlouseCustomization? customization,
     FitPreset? fitPreset,
@@ -121,6 +133,9 @@ class StudioSessionState {
     sleeveStyle: sleeveStyle ?? this.sleeveStyle,
     frontNeckStyle: frontNeckStyle ?? this.frontNeckStyle,
     backNeckStyle: backNeckStyle ?? this.backNeckStyle,
+    collarStyle: collarStyle ?? this.collarStyle,
+    backDropStyle: backDropStyle ?? this.backDropStyle,
+    patchStyle: patchStyle ?? this.patchStyle,
     measurements: measurements ?? this.measurements,
     customization: customization ?? this.customization,
     fitPreset: fitPreset ?? this.fitPreset,
@@ -158,6 +173,7 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
     BlouseFamily.princess => 'Princess',
     BlouseFamily.katori => 'Katori',
     BlouseFamily.sabyasachi => 'Sabyasachi',
+    _ => f.label,
   };
 
   @override
@@ -224,6 +240,18 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
       backNeckStyle: BasicNeckStyle.values.firstWhere(
         (n) => n.name == comps['backNeckStyle'],
         orElse: () => BasicNeckStyle.uDeep,
+      ),
+      collarStyle: CollarStyle.values.firstWhere(
+        (c) => c.name == comps['collarStyle'],
+        orElse: () => CollarStyle.none,
+      ),
+      backDropStyle: BackDropStyle.values.firstWhere(
+        (b) => b.name == comps['backDropStyle'],
+        orElse: () => BackDropStyle.none,
+      ),
+      patchStyle: PatchStyle.values.firstWhere(
+        (p) => p.name == comps['patchStyle'],
+        orElse: () => PatchStyle.none,
       ),
       fitPreset: FitPreset.all.firstWhere(
         (p) => p.id == comps['fitPresetId'],
@@ -346,6 +374,9 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
     BasicSleeveStyle? sleeveStyle,
     BasicNeckStyle? frontNeckStyle,
     BasicNeckStyle? backNeckStyle,
+    CollarStyle? collarStyle,
+    BackDropStyle? backDropStyle,
+    PatchStyle? patchStyle,
     FitPreset? fitPreset,
   }) {
     _bumpEdit();
@@ -356,13 +387,24 @@ class StudioSessionNotifier extends Notifier<StudioSessionState> {
               ? '${_familyLabel(nextFamily)} Blouse · Size ${state.presetSize}'
               : '${state.customerName} · ${_familyLabel(nextFamily)} · Size ${state.presetSize}')
         : state.title;
+    final requestedSleeve = sleeveStyle ?? state.sleeveStyle;
+    final safeSleeve = CatalogCompatibility.effectiveSleeve(
+      nextFamily,
+      requestedSleeve,
+    );
     state = state.copyWith(
       family: family,
       opening: opening,
-      hasPatti: hasPatti,
-      sleeveStyle: sleeveStyle,
+      hasPatti: hasPatti ??
+          (familyChanged && CatalogCompatibility.requiresIntegratedBelt(nextFamily)
+              ? true
+              : null),
+      sleeveStyle: safeSleeve,
       frontNeckStyle: frontNeckStyle,
       backNeckStyle: backNeckStyle,
+      collarStyle: collarStyle,
+      backDropStyle: backDropStyle,
+      patchStyle: patchStyle,
       fitPreset: fitPreset,
       title: nextTitle,
       completedMarkingSteps: const {},

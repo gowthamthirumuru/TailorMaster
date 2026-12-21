@@ -152,6 +152,8 @@ void main() {
         mmToInch(container.read(studioSessionProvider).measurements.lengthMm),
         closeTo(14.5, 0.01),
       );
+      await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+      await tester.pumpAndSettle();
       expect(find.text('14.50'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

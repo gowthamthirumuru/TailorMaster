@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/responsive/breakpoints.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/widgets.dart';
+import '../catalog_visuals/composite_blouse_painter.dart';
 import '../state/studio_session_provider.dart';
 import 'fabric_swatches.dart';
 import 'technical_sketch_painter.dart';
@@ -28,6 +29,7 @@ class SketchPreviewScreen extends ConsumerStatefulWidget {
 
 class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
   _PreviewMode _mode = _PreviewMode.both;
+  bool _realistic = true;
   double _hue = 210;
   double _lightness = 0.62;
   ui.Image? _decodedFabric;
@@ -185,14 +187,26 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
             TmSpace.md,
             0,
           ),
-          child: SegmentedButton<_PreviewMode>(
-            segments: const [
-              ButtonSegment(value: _PreviewMode.both, label: Text('Both')),
-              ButtonSegment(value: _PreviewMode.front, label: Text('Front')),
-              ButtonSegment(value: _PreviewMode.back, label: Text('Back')),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<_PreviewMode>(
+                  segments: const [
+                    ButtonSegment(value: _PreviewMode.both, label: Text('Both')),
+                    ButtonSegment(value: _PreviewMode.front, label: Text('Front')),
+                    ButtonSegment(value: _PreviewMode.back, label: Text('Back')),
+                  ],
+                  selected: {_mode},
+                  onSelectionChanged: (s) => setState(() => _mode = s.first),
+                ),
+              ),
+              const SizedBox(width: TmSpace.xs),
+              FilterChip(
+                label: Text(_realistic ? 'Realistic' : 'Flat'),
+                selected: _realistic,
+                onSelected: (v) => setState(() => _realistic = v),
+              ),
             ],
-            selected: {_mode},
-            onSelectionChanged: (s) => setState(() => _mode = s.first),
           ),
         ),
         Expanded(
@@ -204,12 +218,24 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
                 child: switch (_mode) {
                   _PreviewMode.both => Row(
                     children: [
-                      Expanded(child: sketchFor(SketchViewSide.front)),
-                      Expanded(child: sketchFor(SketchViewSide.back)),
+                      Expanded(
+                        child: _realistic
+                            ? _realisticFor(session, CompositeViewMode.front)
+                            : sketchFor(SketchViewSide.front),
+                      ),
+                      Expanded(
+                        child: _realistic
+                            ? _realisticFor(session, CompositeViewMode.back)
+                            : sketchFor(SketchViewSide.back),
+                      ),
                     ],
                   ),
-                  _PreviewMode.front => sketchFor(SketchViewSide.front),
-                  _PreviewMode.back => sketchFor(SketchViewSide.back),
+                  _PreviewMode.front => _realistic
+                      ? _realisticFor(session, CompositeViewMode.front)
+                      : sketchFor(SketchViewSide.front),
+                  _PreviewMode.back => _realistic
+                      ? _realisticFor(session, CompositeViewMode.back)
+                      : sketchFor(SketchViewSide.back),
                 },
               ),
             ),
@@ -374,6 +400,40 @@ class _SketchPreviewScreenState extends ConsumerState<SketchPreviewScreen> {
             ),
     );
   }
+
+  Widget _realisticFor(StudioSessionState session, CompositeViewMode mode) =>
+      Column(
+        children: [
+          Expanded(
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: CompositeBlousePainter(
+                view: mode,
+                family: session.family,
+                opening: session.opening,
+                hasPatti: session.hasPatti,
+                sleeveStyle: session.sleeveStyle,
+                frontNeckStyle: session.frontNeckStyle,
+                backNeckStyle: session.backNeckStyle,
+                collarStyle: session.collarStyle,
+                backDropStyle: session.backDropStyle,
+                patchStyle: session.patchStyle,
+                baseColor: session.previewColorValue == null
+                    ? null
+                    : Color(session.previewColorValue!),
+                swatch: FabricSwatchId.byName(session.previewSwatchId),
+                fabricImage: _decodedFabric,
+                fabricTileScale: session.fabricTileScale,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            mode == CompositeViewMode.front ? 'FRONT' : 'BACK',
+            style: context.tmText.labelSmall,
+          ),
+        ],
+      );
 }
 
 class _SwatchTile extends StatelessWidget {

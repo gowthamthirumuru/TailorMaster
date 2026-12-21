@@ -36,6 +36,16 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
   final Set<String> _checkedDots = <String>{};
 
   @override
+  void initState() {
+    super.initState();
+    final autoAwake = ref.read(appSettingsProvider).keepScreenAwakeInMarking;
+    if (autoAwake) {
+      _keepAwake = true;
+      _setWakelock(true);
+    }
+  }
+
+  @override
   void dispose() {
     if (_isFullscreen) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -129,9 +139,72 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
     );
   }
 
+  void _showMaterialsSheet(PatternDocument doc) {
+    final hasCollar = doc.pieces.any((p) => p.id.startsWith('collar_'));
+    final hasCutouts = doc.pieces.any((p) => p.internalCutouts.isNotEmpty);
+    final hasBoning = doc.pieces.any(
+      (p) => p.internalLines.any((l) => l.id?.contains('boning') ?? false),
+    );
+    final items = <(String, String)>[
+      ('Main Blouse Fabric', 'Pre-shrunk & pressed flat (0.85 m–1.25 m typical)'),
+      ('Cotton Lining (Asthar)', 'Match main yardage; iron lengthwise fold crisp'),
+      ('Tailor Chalk & Steel Ruler', 'Sharp chalk edge for thin, exact curve lines'),
+      ('Measuring Tape & Shears', 'Pin curves before cutting slippery silk/georgette'),
+      if (hasCollar || hasCutouts)
+        ('Fusible Canvas / Buckram', 'Required for crisp collars and back-drop windows'),
+      if (hasBoning)
+        ('Rigilene / Spiral Boning', 'Leave ½" clearance at top & bottom seam edges'),
+      ('Hooks, Eyes & Dori', 'Keep matching thread, piping cord & dori ready'),
+    ];
+    showTmBottomSheet<void>(
+      context: context,
+      title: 'What You Need Before Marking',
+      builder: (ctx) => ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(TmSpace.md),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: TmSpace.xs),
+        itemBuilder: (ctx, i) {
+          final c = ctx.tmColors;
+          return Container(
+            padding: const EdgeInsets.all(TmSpace.sm),
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: TmRadius.inputAll,
+              border: Border.all(color: c.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_outline_rounded, size: 18, color: c.primary),
+                const SizedBox(width: TmSpace.xs),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        items[i].$1,
+                        style: ctx.tmText.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        items[i].$2,
+                        style: ctx.tmText.bodySmall?.copyWith(color: c.inkSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final unit = ref.watch(appSettingsProvider).displayUnit;
+    final settings = ref.watch(appSettingsProvider);
+    final unit = settings.displayUnit;
+    final displayFormat = settings.displayFormat;
     final c = context.tmColors;
     final split = context.sizeClass.usesSplitPane;
 
@@ -143,6 +216,7 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
         final plan = const MarkingEngine().generate(
           doc,
           unit: unit,
+          useFractions: displayFormat.useFractions,
           precision: _precision,
         );
         final piecePlans = plan.pieces;
@@ -284,6 +358,7 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                               piecePlan: piecePlan,
                               step: step,
                               unit: unit,
+                              useFractions: displayFormat.useFractions,
                               checkedDotIds: _checkedDots,
                               showPreviewOutline: _showPreview,
                               showStitchLine: _showStitch,
@@ -293,50 +368,54 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                         ),
                       ),
                     ),
-                    // Subtle dot-color legend inside diagram corner
-                    if (step.curvePoints.isNotEmpty ||
-                        step.diagonalGuide != null)
-                      Positioned(
-                        left: 8,
-                        bottom: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            borderRadius: TmRadius.pillAll,
-                            border: Border.all(color: c.borderSubtle),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (step.curvePoints.any((d) => !d.isSecondary))
-                                const _ColorLegend(
-                                  color: Color(0xFF059669),
-                                  label: 'Dots',
-                                ),
-                              if (step.curvePoints.any(
-                                (d) => d.isSecondary,
-                              )) ...[
-                                const SizedBox(width: 8),
-                                const _ColorLegend(
-                                  color: Color(0xFF0284C7),
-                                  label: 'Back',
-                                ),
-                              ],
-                              if (step.diagonalGuide != null) ...[
-                                const SizedBox(width: 8),
-                                const _ColorLegend(
-                                  color: Color(0xFFDB2777),
-                                  label: '45°',
-                                ),
-                              ],
-                            ],
-                          ),
+                    // Bold Tailor Color Legend pill inside diagram corner
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          borderRadius: TmRadius.pillAll,
+                          border: Border.all(color: c.borderSubtle),
+                        ),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          children: [
+                            const _ColorLegend(
+                              color: Color(0xFFB45309),
+                              label: 'Cut',
+                            ),
+                            const _ColorLegend(
+                              color: Color(0xFF2563EB),
+                              label: 'Stitch',
+                            ),
+                            const _ColorLegend(
+                              color: Color(0xFFDC2626),
+                              label: 'Fold',
+                            ),
+                            const _ColorLegend(
+                              color: Color(0xFF059669),
+                              label: 'Dot',
+                            ),
+                            if (step.curvePoints.any((d) => d.isSecondary))
+                              const _ColorLegend(
+                                color: Color(0xFF0284C7),
+                                label: 'Back',
+                              ),
+                            if (step.diagonalGuide != null)
+                              const _ColorLegend(
+                                color: Color(0xFFDB2777),
+                                label: '45°',
+                              ),
+                          ],
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -390,7 +469,7 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                               borderRadius: TmRadius.pillAll,
                             ),
                             child: Text(
-                              formatMeasurement(step.dimensionMm!, unit),
+                              formatWithDisplayFormat(step.dimensionMm!, displayFormat),
                               style: context.tmText.labelSmall?.copyWith(
                                 fontFamily: 'JetBrainsMono',
                                 color: c.accentText,
@@ -532,7 +611,7 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                             Expanded(
                               child: Text(
                                 '45° Diagonal from ${diag.cornerLabel}: measure '
-                                '${formatMeasurement(diag.distanceMm, unit, fractionDigits: 2)} diagonally to hit the curve.',
+                                '${formatWithDisplayFormat(diag.distanceMm, displayFormat)} diagonally to hit the curve.',
                                 style: context.tmText.bodySmall?.copyWith(
                                   color: const Color(0xFF831843),
                                   fontWeight: FontWeight.w600,
@@ -840,25 +919,33 @@ class _MarkingGuideScreenState extends ConsumerState<MarkingGuideScreen> {
                         ),
                       ),
                       IconButton(
-                        tooltip: unit == DisplayUnit.inches
-                            ? 'Switch to cm'
-                            : 'Switch to inches',
+                        tooltip: 'Switch unit (in → ⅛" → cm)',
                         onPressed: () {
-                          final next = unit == DisplayUnit.inches
-                              ? DisplayUnit.centimeters
-                              : DisplayUnit.inches;
+                          final next = switch (displayFormat) {
+                            MeasurementDisplayFormat.inchesDecimal =>
+                              MeasurementDisplayFormat.inchesFraction,
+                            MeasurementDisplayFormat.inchesFraction =>
+                              MeasurementDisplayFormat.centimeters,
+                            MeasurementDisplayFormat.centimeters =>
+                              MeasurementDisplayFormat.inchesDecimal,
+                          };
                           ref
                               .read(appSettingsProvider.notifier)
-                              .setDisplayUnit(next);
+                              .setDisplayFormat(next);
                         },
                         icon: Text(
-                          unit == DisplayUnit.inches ? 'in' : 'cm',
+                          displayFormat.shortLabel,
                           style: context.tmText.labelLarge?.copyWith(
                             fontFamily: 'JetBrainsMono',
                             color: c.primary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'What You Need Checklist',
+                        onPressed: () => _showMaterialsSheet(doc),
+                        icon: const Icon(Icons.inventory_2_outlined),
                       ),
                       IconButton(
                         tooltip: _keepAwake

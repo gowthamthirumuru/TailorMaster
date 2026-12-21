@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/auth_login_screen.dart';
+import '../../features/auth/shop_profile_setup_screen.dart';
 import '../../features/customers/customer_detail_screen.dart';
 import '../../features/customers/customers_list_screen.dart';
 import '../../features/drafts/drafts_library_screen.dart';
 import '../../features/home/home_screen.dart';
-import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/outputs/lay_plan/cloth_lay_plan_screen.dart';
 import '../../features/outputs/marking_guide/marking_guide_screen.dart';
 import '../../features/outputs/output_hub_screen.dart';
 import '../../features/outputs/projector/projector_screen.dart';
@@ -20,22 +22,27 @@ import '../../features/studio/step2_sketch_preview/sketch_preview_screen.dart';
 import '../../features/studio/step3_customer_link/customer_link_screen.dart';
 import '../../features/studio/step4_measurements/measurements_screen.dart';
 import '../../features/studio/step5_pattern_canvas/pattern_canvas_screen.dart';
-import '../state/app_settings_provider.dart';
+import '../state/auth_session_provider.dart';
+import '../state/shop_profile_provider.dart';
 import 'app_shell.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-class _OnboardingRefreshListenable extends ChangeNotifier {
-  _OnboardingRefreshListenable(Ref ref) {
+class _AuthAndProfileRefreshListenable extends ChangeNotifier {
+  _AuthAndProfileRefreshListenable(Ref ref) {
+    ref.listen<AuthSession>(
+      authSessionProvider,
+      (_, _) => notifyListeners(),
+    );
     ref.listen<bool>(
-      appSettingsProvider.select((s) => s.onboardingCompleted),
+      shopProfileProvider.select((p) => p.isCompleted),
       (_, _) => notifyListeners(),
     );
   }
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final refresh = _OnboardingRefreshListenable(ref);
+  final refresh = _AuthAndProfileRefreshListenable(ref);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -67,20 +74,40 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ),
     redirect: (context, state) {
-      final onboarded = ref.read(appSettingsProvider).onboardingCompleted;
-      final onOnboarding = state.matchedLocation == '/onboarding';
-      if (!onboarded && !onOnboarding) {
-        return '/onboarding';
+      final auth = ref.read(authSessionProvider);
+      final profileDone = ref.read(shopProfileProvider).isCompleted;
+      final loc = state.matchedLocation;
+
+      if (auth.mode == AuthMode.unauthenticated) {
+        return loc == '/auth' ? null : '/auth';
       }
-      if (onboarded && onOnboarding) {
+      if (auth.mode == AuthMode.guest) {
+        if (loc == '/auth' || loc == '/setup-profile') return '/';
+        return null;
+      }
+      // Authenticated tailor
+      if (!profileDone) {
+        return loc == '/setup-profile' ? null : '/setup-profile';
+      }
+      if (loc == '/auth' || loc == '/setup-profile') {
         return '/';
       }
       return null;
     },
     routes: [
       GoRoute(
-        path: '/onboarding',
-        builder: (context, state) => const OnboardingScreen(),
+        path: '/auth',
+        builder: (context, state) => const AuthLoginScreen(),
+      ),
+      GoRoute(
+        path: '/setup-profile',
+        builder: (context, state) =>
+            const ShopProfileSetupScreen(isInitialSetup: true),
+      ),
+      GoRoute(
+        path: '/settings/shop-profile',
+        builder: (context, state) =>
+            const ShopProfileSetupScreen(isInitialSetup: false),
       ),
       GoRoute(
         path: '/settings',
@@ -139,6 +166,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/outputs/:draftId/vector',
         builder: (context, state) =>
             VectorExportScreen(draftId: state.pathParameters['draftId']!),
+      ),
+      GoRoute(
+        path: '/outputs/:draftId/lay-plan',
+        builder: (context, state) =>
+            ClothLayPlanScreen(draftId: state.pathParameters['draftId']!),
       ),
       GoRoute(
         path: '/customers/:id',

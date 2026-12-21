@@ -4,6 +4,7 @@ import '../../ir/contour_path.dart';
 import '../../math/cubic_bezier.dart';
 import '../../math/vec2.dart';
 import '../blouse/blouse_inputs.dart';
+import 'extended_neck_shapes.dart';
 
 /// Builds neckline segments traveling from center-line bottom `(centerX, bottomY)`
 /// up to shoulder-neck top `(neckTopX, topY)` with smooth 90° horizontal entry
@@ -184,6 +185,15 @@ List<PathSegment> buildNeckCurveSegments({
         ),
       ),
     ],
+    _ => buildExtendedNeckSegments(
+      style: style,
+      centerX: centerX,
+      bottomY: bottomY,
+      neckTopX: neckTopX,
+      topY: topY,
+      span: span,
+      maxX: maxX,
+    ),
   };
 }
 

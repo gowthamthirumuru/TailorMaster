@@ -63,6 +63,69 @@ class _MeasurementsScreenState extends ConsumerState<MeasurementsScreen> {
     BlouseFieldKey.middleHandRound => m.copyWith(middleHandRoundMm: mm),
   };
 
+  String _howToMeasureTip(BlouseFieldKey key) => switch (key) {
+    BlouseFieldKey.length =>
+      'Measure straight down the back from highest shoulder point (near neck) to desired waist hem.',
+    BlouseFieldKey.upperChest =>
+      'Wrap tape snugly right under the armpits above the fullest bust curve — keep tape level.',
+    BlouseFieldKey.centerChest =>
+      'Measure around the fullest part of the bust with 2 fingers relaxed ease.',
+    BlouseFieldKey.waist =>
+      'Measure around the finished blouse bottom band area (above navel, snug fit).',
+    BlouseFieldKey.fullShoulder =>
+      'Measure straight across the upper back from one shoulder bone tip to the other.',
+    BlouseFieldKey.strapWidth =>
+      'Desired finished shoulder strip width after stitching neck and armhole.',
+    BlouseFieldKey.frontNeckDepth =>
+      'Measure diagonally from shoulder-neck join straight down to desired center-front dip.',
+    BlouseFieldKey.backNeckDepth =>
+      'Measure diagonally from shoulder-neck join down to desired center-back depth.',
+    BlouseFieldKey.frontDartPoint =>
+      'From highest shoulder point straight down to the fullest bust apex center.',
+    BlouseFieldKey.armholeRound =>
+      'Loop tape snugly around the shoulder socket & armpit joint (keep 1 finger inside).',
+    BlouseFieldKey.sleeveLength =>
+      'From shoulder tip bone straight down the outer arm to desired sleeve hem.',
+    BlouseFieldKey.sleeveRound =>
+      'Snug circumference around the arm right where the sleeve hem ends.',
+    BlouseFieldKey.middleHandRound =>
+      'Circumference around the fullest mid-bicep area for comfortable elbow movement.',
+  };
+
+  void _autoEstimateFromCore(DisplayUnit unit) {
+    final cur = ref.read(studioSessionProvider).measurements;
+    final bustIn = mmToInch(cur.centerChestMm);
+    var bestSize = kStandardBlouseSizes.first;
+    var bestDiff = double.infinity;
+    for (final sz in kStandardBlouseSizes) {
+      final diff = (sz - bustIn).abs();
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestSize = sz;
+      }
+    }
+    final template = standardBlouseMeasurementsForSize(bestSize);
+    final updated = template.copyWith(
+      lengthMm: cur.lengthMm,
+      centerChestMm: cur.centerChestMm,
+      waistMm: cur.waistMm,
+      source: cur.source,
+    );
+    ref.read(studioSessionProvider.notifier).updateMeasurements(updated);
+    if (_keypadOpen) {
+      setState(() {
+        _buffer = _formatNum(_readFieldMm(updated, _activeField), unit);
+      });
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Estimated secondary fields from Bust $bestSize" — double-check with tape!',
+        ),
+      ),
+    );
+  }
+
   String _formatNum(double mm, DisplayUnit unit) {
     final v = fromMm(mm, unit);
     final s = v.toStringAsFixed(2);
@@ -542,6 +605,56 @@ class _MeasurementsScreenState extends ConsumerState<MeasurementsScreen> {
                           ),
                           const SizedBox(height: TmSpace.sm),
                           BodyDiagramGuide(activeField: _activeField),
+                          const SizedBox(height: TmSpace.xs),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.tmColors.selectedTint,
+                              borderRadius: TmRadius.inputAll,
+                              border: Border.all(
+                                color: context.tmColors.primary.withValues(
+                                  alpha: 0.25,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.tips_and_updates_outlined,
+                                  size: 16,
+                                  color: context.tmColors.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'How to measure ${_activeField.label}: ${_howToMeasureTip(_activeField)}',
+                                    style: context.tmText.bodySmall?.copyWith(
+                                      color: context.tmColors.inkPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: TmSpace.xs),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: ActionChip(
+                              avatar: Icon(
+                                Icons.auto_fix_high_rounded,
+                                size: 15,
+                                color: context.tmColors.primary,
+                              ),
+                              label: const Text(
+                                'Auto-Estimate from Bust / Waist / Length',
+                              ),
+                              onPressed: () => _autoEstimateFromCore(unit),
+                            ),
+                          ),
                           const SizedBox(height: TmSpace.md),
                           LayoutBuilder(
                             builder: (context, constraints) {

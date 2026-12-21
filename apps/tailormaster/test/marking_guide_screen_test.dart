@@ -57,8 +57,11 @@ void main() {
         isTrue,
       );
 
-      // Switch inches -> cm live without crashing or losing progress
+      // Switch inches -> tailor fractions (⅛") -> cm live without losing progress
       await tester.tap(find.text('in'));
+      await tester.pumpAndSettle();
+      expect(find.text('⅛"'), findsOneWidget);
+      await tester.tap(find.text('⅛"'));
       await tester.pumpAndSettle();
       expect(find.text('cm'), findsOneWidget);
 

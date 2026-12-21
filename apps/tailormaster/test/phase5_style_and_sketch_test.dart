@@ -44,7 +44,7 @@ void main() {
       GrainType.crossBias45,
     );
 
-    await tester.tap(find.text('Sleeve'));
+    await tester.tap(find.text('Sleeve (${BasicSleeveStyle.values.length})'));
     await tester.pumpAndSettle();
     final elbow = find.text('Elbow Sleeve');
     await tester.scrollUntilVisible(
@@ -61,6 +61,8 @@ void main() {
       BasicSleeveStyle.elbow,
     );
 
+    await tester.ensureVisible(find.text('Front Neck'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Front Neck'));
     await tester.pumpAndSettle();
     final boat = find.text('Boat Neck');
@@ -99,7 +101,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Live Technical Sketch'), findsOneWidget);
+    expect(find.text('LIVE BLOUSE'), findsOneWidget);
     expect(find.text('FRONT'), findsOneWidget);
     expect(find.text('BACK'), findsOneWidget);
     final err = tester.takeException();
@@ -123,13 +125,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('FRONT VIEW'), findsOneWidget);
-    expect(find.text('BACK VIEW'), findsOneWidget);
+    expect(find.text('FRONT'), findsOneWidget);
+    expect(find.text('BACK'), findsOneWidget);
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text('FRONT VIEW'), findsNothing);
-    expect(find.text('BACK VIEW'), findsOneWidget);
+    expect(find.text('BACK'), findsOneWidget);
 
     // Apply first procedural swatch (Zari Check)
     container

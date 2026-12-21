@@ -25,7 +25,9 @@ class _CustomizationPanelState extends ConsumerState<CustomizationPanel> {
   Widget build(BuildContext context) {
     final session = ref.watch(studioSessionProvider);
     final doc = ref.watch(computedPatternProvider);
-    final unit = ref.watch(appSettingsProvider).displayUnit;
+    final settings = ref.watch(appSettingsProvider);
+    final fmt = settings.displayFormat;
+    final unit = settings.displayUnit;
     final notifier = ref.read(studioSessionProvider.notifier);
     final c = session.customization;
     final p = session.fitPreset;
@@ -174,23 +176,23 @@ class _CustomizationPanelState extends ConsumerState<CustomizationPanel> {
                 const SizedBox(height: TmSpace.sm),
                 _ReadOnlyMetric(
                   label: 'Full Shoulder (from measurements)',
-                  valueText: formatMeasurement(
+                  valueText: formatWithDisplayFormat(
                     session.measurements.fullShoulderMm,
-                    unit,
+                    fmt,
                   ),
                 ),
                 _ReadOnlyMetric(
                   label: 'Effective Half Shoulder (deep-neck adjusted)',
-                  valueText: formatMeasurement(
+                  valueText: formatWithDisplayFormat(
                     doc.computedMetricsMm['effectiveHalfShoulder'] ?? 0,
-                    unit,
+                    fmt,
                   ),
                 ),
                 _ReadOnlyMetric(
                   label: 'Shoulder Slip Reduction Applied',
-                  valueText: formatMeasurement(
+                  valueText: formatWithDisplayFormat(
                     doc.computedMetricsMm['shoulderReduction'] ?? 0,
-                    unit,
+                    fmt,
                   ),
                 ),
               ],
@@ -270,23 +272,23 @@ class _CustomizationPanelState extends ConsumerState<CustomizationPanel> {
                 const SizedBox(height: TmSpace.xs),
                 _ReadOnlyMetric(
                   label: 'Solved Armhole Height',
-                  valueText: formatMeasurement(
+                  valueText: formatWithDisplayFormat(
                     doc.computedMetricsMm['armholeHeight'] ?? 0,
-                    unit,
+                    fmt,
                   ),
                 ),
                 _ReadOnlyMetric(
                   label: 'Armhole Total Curve',
-                  valueText: formatMeasurement(
+                  valueText: formatWithDisplayFormat(
                     doc.computedMetricsMm['totalArmholeArc'] ?? 0,
-                    unit,
+                    fmt,
                   ),
                 ),
                 _ReadOnlyMetric(
                   label: 'Sleeve Cap Curve',
-                  valueText: formatMeasurement(
+                  valueText: formatWithDisplayFormat(
                     doc.computedMetricsMm['sleeveCapArc'] ?? 0,
-                    unit,
+                    fmt,
                   ),
                 ),
               ],
@@ -298,7 +300,7 @@ class _CustomizationPanelState extends ConsumerState<CustomizationPanel> {
   }
 }
 
-class _ParamStepper extends StatelessWidget {
+class _ParamStepper extends ConsumerWidget {
   const _ParamStepper({
     required this.label,
     required this.valueMm,
@@ -316,7 +318,7 @@ class _ParamStepper extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final stepMm = unit == DisplayUnit.inches ? inchToMm(0.25) : 5.0;
     final c = context.tmColors;
 
@@ -345,7 +347,12 @@ class _ParamStepper extends StatelessWidget {
                     style: context.tmText.labelMedium,
                   ),
                   Text(
-                    formatMeasurement(valueMm, unit),
+                    formatDisplayMeasurement(
+                      valueMm,
+                      unit,
+                      useFractions:
+                          ref.watch(appSettingsProvider).displayFormat.useFractions,
+                    ),
                     style: tmMetricStyle(
                       color: c.inkPrimary,
                       fontSize: 16,

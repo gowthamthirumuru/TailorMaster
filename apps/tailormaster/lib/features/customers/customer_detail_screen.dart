@@ -86,7 +86,7 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.tmColors;
-    final unit = ref.watch(appSettingsProvider).displayUnit;
+    final displayFormat = ref.watch(appSettingsProvider).displayFormat;
     final profilesAsync = ref.watch(
       customerProfilesProvider(widget.customerId),
     );
@@ -242,7 +242,7 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
                                               ? 'Corrupted profile data'
                                               : '${p.source == "stitchedGarment" ? "Old Blouse" : "Body"}'
                                                     '${p.presetSize == null ? "" : " · Size ${p.presetSize}\""}'
-                                                    ' · Bust ${formatMeasurement(decoded.centerChestMm, unit)}',
+                                                    ' · Bust ${formatWithDisplayFormat(decoded.centerChestMm, displayFormat)}',
                                         ),
                                         trailing: TextButton(
                                           onPressed: decoded == null

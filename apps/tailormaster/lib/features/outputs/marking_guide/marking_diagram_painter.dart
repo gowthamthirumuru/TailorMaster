@@ -22,6 +22,7 @@ class MarkingDiagramPainter extends CustomPainter {
     required this.piecePlan,
     required this.step,
     required this.unit,
+    this.useFractions = false,
     this.checkedDotIds = const {},
     this.showPreviewOutline = false,
     this.showStitchLine = false,
@@ -32,6 +33,7 @@ class MarkingDiagramPainter extends CustomPainter {
   final PieceMarkingPlan piecePlan;
   final MarkingStep step;
   final DisplayUnit unit;
+  final bool useFractions;
   final Set<String> checkedDotIds;
   final bool showPreviewOutline;
   final bool showStitchLine;
@@ -183,7 +185,7 @@ class MarkingDiagramPainter extends CustomPainter {
       dimLabelsToPaint.add((
         pos: Offset.lerp(cPt, hitPt, 0.5)!,
         text:
-            '45° ${formatMeasurement(diag.distanceMm, unit, fractionDigits: 2)}',
+            '45° ${formatDisplayMeasurement(diag.distanceMm, unit, useFractions: useFractions)}',
         color: _diagColor,
       ));
     }

@@ -71,6 +71,7 @@ class PatternPainter extends CustomPainter {
   const PatternPainter({
     required this.document,
     required this.unit,
+    this.useFractions = false,
     this.layers = const PatternLayerVisibility(),
     this.mode = PatternRenderMode.interactive,
     this.selectedPieceId,
@@ -86,6 +87,7 @@ class PatternPainter extends CustomPainter {
 
   final PatternDocument document;
   final DisplayUnit unit;
+  final bool useFractions;
   final PatternLayerVisibility layers;
   final PatternRenderMode mode;
   final String? selectedPieceId;
@@ -324,19 +326,52 @@ class PatternPainter extends CustomPainter {
         _drawArrowHead(canvas, b, a, gp);
       }
 
-      // 10. Piece title block
+      // 10. Piece title block (compact single-line fit on narrow strips like collar stands!)
       if (layers.showLabels &&
           piece.labelPosition != null &&
           mode != PatternRenderMode.thumbnail) {
+        final bb = piece.boundingBox();
+        final pxW = bb.width * vp.scale;
+        final pxH = bb.height * vp.scale;
         final pos = toScreen(piece.labelPosition!);
-        _drawText(
-          canvas,
-          '${piece.name}\n${piece.cutInstruction}',
-          pos,
-          color: gridTextColor,
-          fontSize: isProj ? 13 : 10.5,
-          bold: true,
-        );
+        final isNarrowStrip = pxH < 44.0 && pxW > pxH * 1.8;
+        final isTallNarrowStrip = pxW < 64.0 && pxH > pxW * 2.0;
+        if (isNarrowStrip) {
+          final fontSize = (isProj ? pxH * 0.42 : pxH * 0.34).clamp(6.8, isProj ? 11.5 : 9.5);
+          _drawText(
+            canvas,
+            '${piece.name} · ${piece.cutInstruction}',
+            pos,
+            color: gridTextColor,
+            fontSize: fontSize,
+            bold: true,
+            maxWidth: math.max(40.0, pxW - 10.0),
+          );
+        } else if (isTallNarrowStrip) {
+          final fontSize = (isProj ? pxW * 0.30 : pxW * 0.24).clamp(6.8, isProj ? 11.0 : 9.0);
+          canvas.save();
+          canvas.translate(pos.dx, pos.dy);
+          canvas.rotate(-math.pi / 2);
+          _drawText(
+            canvas,
+            '${piece.name} · ${piece.cutInstruction}',
+            Offset.zero,
+            color: gridTextColor,
+            fontSize: fontSize,
+            bold: true,
+            maxWidth: math.max(40.0, pxH - 12.0),
+          );
+          canvas.restore();
+        } else {
+          _drawText(
+            canvas,
+            '${piece.name}\n${piece.cutInstruction}',
+            pos,
+            color: gridTextColor,
+            fontSize: isProj ? 13 : 10.5,
+            bold: true,
+          );
+        }
       }
 
       // 11. Dimension callouts
@@ -347,7 +382,12 @@ class PatternPainter extends CustomPainter {
           final mid = dim.from.lerp(dim.to, 0.5);
           _drawText(
             canvas,
-            formatMeasurement(dim.valueMm, unit, fractionDigits: 1),
+            formatDisplayMeasurement(
+              dim.valueMm,
+              unit,
+              useFractions: useFractions,
+              fractionDigits: 1,
+            ),
             toScreen(mid) + const Offset(0, 12),
             color: gridTextColor,
             fontSize: 9.5,
@@ -499,6 +539,7 @@ class PatternPainter extends CustomPainter {
     required Color color,
     double fontSize = 10,
     bool bold = false,
+    double maxWidth = 160,
   }) {
     final builder =
         ui.ParagraphBuilder(
@@ -506,6 +547,8 @@ class PatternPainter extends CustomPainter {
               textAlign: TextAlign.center,
               fontSize: fontSize,
               fontFamily: 'PlusJakartaSans',
+              maxLines: maxWidth > 159 ? null : 1,
+              ellipsis: '…',
             ),
           )
           ..pushStyle(
@@ -516,10 +559,10 @@ class PatternPainter extends CustomPainter {
           )
           ..addText(text);
     final paragraph = builder.build()
-      ..layout(const ui.ParagraphConstraints(width: 160));
+      ..layout(ui.ParagraphConstraints(width: maxWidth));
     canvas.drawParagraph(
       paragraph,
-      Offset(center.dx - 80, center.dy - paragraph.height * 0.5),
+      Offset(center.dx - maxWidth * 0.5, center.dy - paragraph.height * 0.5),
     );
   }
 

@@ -109,11 +109,13 @@ void main() {
           final front = doc.pieceById('front')!;
           final backStitchArm = back.stitchContour!.segments
               .whereType<CubicSegment>()
-              .last
+              .reduce((a, b) => a.start.x > b.start.x ? a : b)
               .arcLength();
+          // Select front armhole curve explicitly (outermost shoulder-tip cubic,
+          // not the parallel lower cross-patti stitch curves).
           final frontStitchArm = front.stitchContour!.segments
               .whereType<CubicSegment>()
-              .last
+              .reduce((a, b) => a.start.y > b.start.y ? a : b)
               .arcLength();
           final totalStitchArm = backStitchArm + frontStitchArm;
           final sleeveCap = doc

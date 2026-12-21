@@ -216,9 +216,9 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
                               ? TmFitStatus.warning
                               : TmFitStatus.optimal),
                     label:
-                        'Armhole ${formatMeasurement(armholeMm, unit, fractionDigits: 1)} ↔ '
-                        'Cap ${formatMeasurement(capMm, unit, fractionDigits: 1)} '
-                        '(+${formatMeasurement(easeMm, unit, fractionDigits: 2)})',
+                        'Armhole ${formatWithDisplayFormat(armholeMm, ref.read(appSettingsProvider).displayFormat, fractionDigits: 1)} ↔ '
+                        'Cap ${formatWithDisplayFormat(capMm, ref.read(appSettingsProvider).displayFormat, fractionDigits: 1)} '
+                        '(+${formatWithDisplayFormat(easeMm, ref.read(appSettingsProvider).displayFormat, fractionDigits: 2)})',
                   ),
                 ),
                 const SizedBox(width: TmSpace.xs),
@@ -245,6 +245,8 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
               final painter = PatternPainter(
                 document: doc,
                 unit: unit,
+                useFractions:
+                    ref.watch(appSettingsProvider).displayFormat.useFractions,
                 layers: _layers,
                 selectedPieceId: _selectedPieceId,
                 accentColor: c.accent,
@@ -370,8 +372,8 @@ class _PatternCanvasScreenState extends ConsumerState<PatternCanvasScreen> {
                               Expanded(
                                 child: Text(
                                   '${selectedPiece.name} · '
-                                  '${formatMeasurement(selectedPiece.boundingBox().width, unit, fractionDigits: 1)} × '
-                                  '${formatMeasurement(selectedPiece.boundingBox().height, unit, fractionDigits: 1)} · '
+                                  '${formatWithDisplayFormat(selectedPiece.boundingBox().width, ref.read(appSettingsProvider).displayFormat, fractionDigits: 1)} × '
+                                  '${formatWithDisplayFormat(selectedPiece.boundingBox().height, ref.read(appSettingsProvider).displayFormat, fractionDigits: 1)} · '
                                   '${selectedPiece.cutInstruction}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

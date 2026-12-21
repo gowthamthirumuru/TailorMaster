@@ -2,11 +2,13 @@ import '../ir/annotations.dart';
 import '../ir/marking_step.dart';
 import '../ir/pattern_document.dart';
 import '../ir/pattern_piece.dart';
+import '../math/tailor_fractions.dart';
 import '../math/units.dart';
 import '../math/vec2.dart';
 import 'curve_plotter.dart';
 import 'geometry_extractors.dart';
 import 'marking_models.dart';
+import 'specialized_marking_builders.dart';
 
 /// Builds the sweet-spot `PieceMarkingPlan` for any supported pattern piece.
 ///
@@ -22,6 +24,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
   required PatternDocument document,
   required PatternPiece piece,
   required DisplayUnit unit,
+  bool useFractions = false,
   required MarkingPrecision precision,
 }) {
   final box = piece.boundingBox();
@@ -41,32 +44,56 @@ PieceMarkingPlan buildPieceMarkingPlan({
     MarkingCornerRef(id: 'D', label: 'Bottom-Right', position: br),
   ];
 
-  final built = switch (piece.id) {
-    'back' => _buildBackSteps(document, piece, unit, precision),
-    'front' => _buildFrontSteps(document, piece, unit, precision),
-    'sleeve' => _buildSleeveSteps(document, piece, unit, precision),
+  final specialized = buildSpecializedMarkingSteps(
+    doc: document,
+    piece: piece,
+    unit: unit,
+    useFractions: useFractions,
+  );
+  final rawBuilt = specialized ?? switch (piece.id) {
+    'back' => _buildBackSteps(document, piece, unit, precision, useFractions: useFractions),
+    'front' => _buildFrontSteps(document, piece, unit, precision, useFractions: useFractions),
+    'sleeve' => _buildSleeveSteps(document, piece, unit, precision, useFractions: useFractions),
     'cross_patti' ||
-    'sabya_belt' => _buildCrossPattiSteps(document, piece, unit, precision),
+    'sabya_belt' => _buildCrossPattiSteps(document, piece, unit, precision, useFractions: useFractions),
     'princess_center' ||
-    'sabya_center' => _buildCenterPanelSteps(document, piece, unit, precision),
+    'sabya_center' => _buildCenterPanelSteps(document, piece, unit, precision, useFractions: useFractions),
     'princess_side' || 'sabya_side' => _buildSidePanelSteps(
       document,
       piece,
       unit,
       precision,
       isKatori: false,
+      useFractions: useFractions,
     ),
-    'katori_cup' => _buildKatoriCupSteps(document, piece, unit, precision),
+    'katori_cup' => _buildKatoriCupSteps(document, piece, unit, precision, useFractions: useFractions),
     'katori_side' => _buildSidePanelSteps(
       document,
       piece,
       unit,
       precision,
       isKatori: true,
+      useFractions: useFractions,
     ),
-    'bias_strip' => _buildBiasStripSteps(document, piece, unit),
-    _ => _buildGenericSteps(piece, unit),
+    'bias_strip' => _buildBiasStripSteps(document, piece, unit, useFractions: useFractions),
+    _ => _buildGenericSteps(piece, unit, useFractions: useFractions),
   };
+
+  // Append Folded Canvas Cutout Guide when back piece carries ASTM L11 cutouts.
+  final cutoutStep = piece.id == 'back'
+      ? buildBackCutoutStep(
+          piece: piece,
+          stepNumber: rawBuilt.steps.length + 1,
+          unit: unit,
+          useFractions: useFractions,
+        )
+      : null;
+  final built = cutoutStep == null
+      ? rawBuilt
+      : (
+          steps: [...rawBuilt.steps, cutoutStep],
+          checks: rawBuilt.checks,
+        );
 
   // Accumulate `completedSoFar` progressively across steps so the diagram builds
   // cleanly line-by-line right before the tailor's eyes!
@@ -132,12 +159,13 @@ PieceMarkingPlan buildPieceMarkingPlan({
   PatternDocument doc,
   PatternPiece piece,
   DisplayUnit unit,
-  MarkingPrecision precision,
-) {
+  MarkingPrecision precision, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
   final m = doc.computedMetricsMm;
   final an = extractBodiceAnatomy(piece);
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
   final bl = Vec2(box.minX, box.minY);
   final tl = Vec2(box.minX, box.maxY);
   final shRed = m['shoulderReduction'] ?? 0.0;
@@ -161,6 +189,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
     offsetPosWord: 'Up ↑',
     offsetNegWord: 'Down ↓',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final neckCorner = Vec2(an.neckTop.x, an.centerNeckBottom.y);
@@ -184,6 +213,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
     offsetPosWord: 'Right →',
     offsetNegWord: 'Left ←',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final armCorner = Vec2(an.shoulderTip.x, an.armholeEnd.y);
@@ -580,8 +610,9 @@ PieceMarkingPlan buildPieceMarkingPlan({
   PatternDocument doc,
   PatternPiece piece,
   DisplayUnit unit,
-  MarkingPrecision precision,
-) {
+  MarkingPrecision precision, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
   final m = doc.computedMetricsMm;
   final an = extractBodiceAnatomy(piece);
@@ -590,7 +621,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
   final hookRise = (an.centerBottom.y - box.minY).abs();
   final frontArmArc =
       m['frontArmholeArc'] ?? sumSegmentLengths(an.armholeSegments);
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
   final tl = Vec2(box.minX, box.maxY);
 
   final neckPoly = flattenSegments(an.neckSegments);
@@ -604,6 +635,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
     offsetPosWord: 'Up ↑',
     offsetNegWord: 'Down ↓',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final neckCorner = Vec2(an.neckTop.x, an.centerNeckBottom.y);
@@ -625,6 +657,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
     offsetPosWord: 'Right →',
     offsetNegWord: 'Left ←',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final armCorner = Vec2(an.shoulderTip.x, an.armholeEnd.y);
@@ -646,6 +679,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
     offsetPosWord: 'Up ↑',
     offsetNegWord: 'Down ↓',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
     fixedInteriorCount: 3,
   );
@@ -1042,8 +1076,9 @@ PieceMarkingPlan buildPieceMarkingPlan({
   PatternDocument doc,
   PatternPiece piece,
   DisplayUnit unit,
-  MarkingPrecision precision,
-) {
+  MarkingPrecision precision, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
   final m = doc.computedMetricsMm;
   final an = extractSleeveAnatomy(piece);
@@ -1052,7 +1087,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
       (sumSegmentLengths(an.frontCapSegments) +
           sumSegmentLengths(an.backCapSegments));
   final armArc = m['totalArmholeArc'] ?? 0.0;
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
 
   final frontPoly = flattenSegments(an.frontCapSegments);
   final backPoly = flattenSegments(an.backCapSegments);
@@ -1069,6 +1104,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
     offsetPosWord: 'Up ↑',
     offsetNegWord: 'Down ↓',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
     fixedInteriorCount: precision == MarkingPrecision.high ? 4 : 3,
     tagPrefix: 'F',
@@ -1084,6 +1120,7 @@ PieceMarkingPlan buildPieceMarkingPlan({
     offsetPosWord: 'Up ↑',
     offsetNegWord: 'Down ↓',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
     fixedInteriorCount: precision == MarkingPrecision.high ? 4 : 3,
     tagPrefix: 'B',
@@ -1352,11 +1389,12 @@ _buildCrossPattiSteps(
   PatternDocument doc,
   PatternPiece piece,
   DisplayUnit unit,
-  MarkingPrecision precision,
-) {
+  MarkingPrecision precision, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
   final an = extractCrossPattiAnatomy(piece);
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
 
   final curvePoly = flattenSegments(an.curvedEdgeSegments);
   final curveDots = sampleCurvePlotPoints(
@@ -1369,6 +1407,7 @@ _buildCrossPattiSteps(
     offsetPosWord: 'Right →',
     offsetNegWord: 'Left ←',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final curvePath = pathFromSegments(
@@ -1495,13 +1534,14 @@ _buildCenterPanelSteps(
   PatternDocument doc,
   PatternPiece piece,
   DisplayUnit unit,
-  MarkingPrecision precision,
-) {
+  MarkingPrecision precision, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
   final apex = piece.anchors['apex']?.position ?? box.center;
   final neckSegs = extractPanelNeckSegments(piece);
   final seamSegs = extractRightEdgeCurves(piece);
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
 
   final neckPoly = flattenSegments(neckSegs);
   final neckDots = sampleCurvePlotPoints(
@@ -1514,6 +1554,7 @@ _buildCenterPanelSteps(
     offsetPosWord: 'Up ↑',
     offsetNegWord: 'Down ↓',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final seamPoly = flattenSegments(seamSegs);
@@ -1527,6 +1568,7 @@ _buildCenterPanelSteps(
     offsetPosWord: 'Right →',
     offsetNegWord: 'Left ←',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final neckPath = pathFromSegments(neckSegs, id: '${piece.id}_neck_mark');
@@ -1653,14 +1695,15 @@ _buildCenterPanelSteps(
   PatternDocument doc,
   PatternPiece piece,
   DisplayUnit unit,
-  MarkingPrecision precision,
-) {
+  MarkingPrecision precision, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
   final apex = piece.anchors['apex']?.position ?? box.center;
   final neckSegs = extractPanelNeckSegments(piece);
   final cradleSegs = extractRightEdgeCurves(piece);
   final dart = piece.darts.firstOrNull;
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
 
   final neckPoly = flattenSegments(neckSegs);
   final neckDots = sampleCurvePlotPoints(
@@ -1673,6 +1716,7 @@ _buildCenterPanelSteps(
     offsetPosWord: 'Up ↑',
     offsetNegWord: 'Down ↓',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final cradlePoly = flattenSegments(cradleSegs);
@@ -1686,6 +1730,7 @@ _buildCenterPanelSteps(
     offsetPosWord: 'Right →',
     offsetNegWord: 'Left ←',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final neckPath = pathFromSegments(neckSegs, id: 'katori_cup_neck');
@@ -1846,11 +1891,12 @@ _buildCenterPanelSteps(
   DisplayUnit unit,
   MarkingPrecision precision, {
   required bool isKatori,
+  bool useFractions = false,
 }) {
   final box = piece.boundingBox();
   final armSegs = extractPanelArmholeSegments(piece);
   final innerSegs = extractLeftEdgeCurves(piece);
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
 
   final armPoly = flattenSegments(armSegs);
   final armOrigin = armSegs.isNotEmpty
@@ -1866,6 +1912,7 @@ _buildCenterPanelSteps(
     offsetPosWord: 'Right →',
     offsetNegWord: 'Left ←',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final innerPoly = flattenSegments(innerSegs);
@@ -1879,6 +1926,7 @@ _buildCenterPanelSteps(
     offsetPosWord: 'Right →',
     offsetNegWord: 'Left ←',
     unit: unit,
+    useFractions: useFractions,
     precision: precision,
   );
   final armPath = pathFromSegments(armSegs, id: '${piece.id}_arm_mark');
@@ -1999,10 +2047,11 @@ _buildCenterPanelSteps(
 ({List<MarkingStep> steps, List<MarkingCheckItem> checks}) _buildBiasStripSteps(
   PatternDocument doc,
   PatternPiece piece,
-  DisplayUnit unit,
-) {
+  DisplayUnit unit, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
   final checks = [
     MarkingCheckItem(
       label: 'Total Strip Length',
@@ -2078,10 +2127,11 @@ _buildCenterPanelSteps(
 
 ({List<MarkingStep> steps, List<MarkingCheckItem> checks}) _buildGenericSteps(
   PatternPiece piece,
-  DisplayUnit unit,
-) {
+  DisplayUnit unit, {
+  bool useFractions = false,
+}) {
   final box = piece.boundingBox();
-  String fmt(double mm) => formatMeasurement(mm, unit, fractionDigits: 2);
+  String fmt(double mm) => formatDisplayMeasurement(mm, unit, useFractions: useFractions);
   return (
     checks: [
       MarkingCheckItem(
